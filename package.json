@@ -1,0 +1,11 @@
+{
+  "name": "dev-workspace",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix workbench run dev",
+    "build": "npm --prefix workbench run build",
+    "test": "npm --prefix workbench run test",
+    "typecheck": "npm --prefix workbench run typecheck",
+    "preview": "npm --prefix workbench run preview"
+  }
+}
