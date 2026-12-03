@@ -1,11 +1,12 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, LayoutTemplate, Trash2 } from "lucide-react";
 import { useAppData } from "../data/store";
 import { deleteJournal, saveJournal } from "../data/actions";
-import { JOURNAL_TEMPLATE } from "../data/meta";
+import { templatesOf } from "../data/templates";
 import { Button, IconButton, Input } from "../components/ui";
 import { MarkdownEditor } from "../components/Markdown";
+import { TemplatePicker } from "../components/TemplatePicker";
 import { useFeedback } from "../components/feedback";
 import { useTouchRecent } from "./shared";
 import { addDays, cx, excerpt, formatDay, isValidDateKey, todayKey } from "../lib/utils";
@@ -19,6 +20,8 @@ export function JournalPage() {
   const entry = key ? data.journal[key] : undefined;
   useTouchRecent("journal", key, !!entry);
 
+  const [picking, setPicking] = useState(false);
+  const templates = templatesOf(data.templates, "journal");
   const entries = useMemo(() => Object.values(data.journal).filter((j) => j.body.trim()).sort((a, b) => b.id.localeCompare(a.id)), [data.journal]);
 
   if (!key) return <Navigate to={`/journal/${todayKey()}`} replace />;
@@ -48,14 +51,37 @@ export function JournalPage() {
             />
           )}
         </div>
-        {!body.trim() && (
-          <div className="callout">
-            <span>Start from the daily prompts: worked on, learned, ideas, observations, explore later.</span>
-            <Button size="sm" onClick={() => saveJournal(key, JOURNAL_TEMPLATE)}>
-              Use template
+        {!body.trim() ? (
+          <div className="template-strip">
+            <span className="muted small">Start from a template</span>
+            <div className="chips">
+              {templates.slice(0, 5).map((t) => (
+                <button key={t.id} type="button" className="chip" onClick={() => saveJournal(key, t.body)} title={t.description}>
+                  {t.title}
+                </button>
+              ))}
+              {templates.length > 5 && (
+                <button type="button" className="chip" onClick={() => setPicking(true)}>
+                  More…
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="template-strip template-strip-quiet">
+            <Button size="sm" variant="ghost" icon={LayoutTemplate} onClick={() => setPicking(true)}>
+              Insert template
             </Button>
           </div>
         )}
+        <TemplatePicker
+          open={picking}
+          kind="journal"
+          title="Insert a journal template"
+          allowBlank={false}
+          onClose={() => setPicking(false)}
+          onPick={(t) => t && saveJournal(key, body.trim() ? `${body.trimEnd()}\n\n${t.body}` : t.body)}
+        />
         <MarkdownEditor key={key} label="Entry" value={body} onChange={(v) => saveJournal(key, v)} minRows={14} placeholder="What happened today? What did you learn? What do you want to explore?" />
       </div>
       <aside className="journal-side">

@@ -4,6 +4,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -240,4 +241,98 @@ export function isTyping(e: KeyboardEvent): boolean {
   if (!el) return false;
   const tag = el.tagName;
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+}
+
+export interface MenuItem {
+  label: string;
+  icon?: LucideIcon;
+  onSelect: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}
+
+/** Small dropdown menu opened from an icon button. Closes on outside click and Esc. */
+export function Menu({ label, icon, items, align = "right", size = "sm" }: { label: string; icon: LucideIcon; items: (MenuItem | null)[]; align?: "left" | "right"; size?: "sm" | "md" }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const list = items.filter((x): x is MenuItem => !!x);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey, true);
+    requestAnimationFrame(() => wrap.current?.querySelector<HTMLElement>(".menu-item")?.focus());
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }, [open]);
+
+  return (
+    <div className="menu-wrap" ref={wrap}>
+      <IconButton icon={icon} label={label} size={size} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} />
+      {open && (
+        <div
+          className={cx("menu", align === "left" && "menu-left")}
+          role="menu"
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+            e.preventDefault();
+            const els = Array.from(wrap.current?.querySelectorAll<HTMLElement>(".menu-item:not(:disabled)") ?? []);
+            const i = els.indexOf(document.activeElement as HTMLElement);
+            els[(i + (e.key === "ArrowDown" ? 1 : -1) + els.length) % els.length]?.focus();
+          }}
+        >
+          {list.map((it) => (
+            <button
+              key={it.label}
+              type="button"
+              role="menuitem"
+              className={cx("menu-item", it.danger && "menu-danger")}
+              disabled={it.disabled}
+              onClick={() => {
+                setOpen(false);
+                it.onSelect();
+              }}
+            >
+              {it.icon && <it.icon size={14} strokeWidth={1.75} aria-hidden />}
+              {it.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Accessible on/off switch. */
+export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} title={label} className={cx("switch", checked && "switch-on")} onClick={() => onChange(!checked)}>
+      <span className="switch-knob" aria-hidden />
+    </button>
+  );
+}
+
+/** Segmented control for 2–5 options. */
+export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string; icon?: LucideIcon }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="segmented" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} className={cx("seg", value === o.value && "seg-active")} onClick={() => onChange(o.value)}>
+          {o.icon && <o.icon size={14} strokeWidth={1.75} aria-hidden />}
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
 }

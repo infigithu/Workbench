@@ -5,7 +5,7 @@ import type { AppData } from "../data/types";
 import { HANDBOOK } from "../content/handbook";
 import { excerpt, formatDay } from "./utils";
 
-export type ResultType = "idea" | "research" | "project" | "task" | "journal" | "inbox" | "handbook";
+export type ResultType = "idea" | "research" | "project" | "task" | "journal" | "inbox" | "checklist" | "board" | "handbook";
 
 export interface SearchResult {
   type: ResultType;
@@ -37,6 +37,12 @@ const TYPE_ALIASES: Record<string, ResultType> = {
   tasks: "task",
   journal: "journal",
   inbox: "inbox",
+  checklist: "checklist",
+  checklists: "checklist",
+  board: "board",
+  boards: "board",
+  inspiration: "board",
+  pin: "board",
   handbook: "handbook",
   kb: "handbook",
   knowledge: "handbook",
@@ -110,6 +116,28 @@ function docs(d: AppData): Doc[] {
     });
   for (const i of Object.values(d.inbox))
     out.push({ type: "inbox", id: i.id, title: i.text.split("\n")[0] || "Untitled", body: i.text, route: "/inbox", updatedAt: i.updatedAt, tags: i.tags });
+  for (const c of Object.values(d.checklists))
+    out.push({
+      type: "checklist",
+      id: c.id,
+      title: c.title || "Checklist",
+      body: c.items.map((i) => `${i.section} ${i.text}`).join(" "),
+      route: c.projectId ? `/projects/${c.projectId}?tab=checklists` : `/checklists#${c.id}`,
+      updatedAt: c.updatedAt,
+      tags: c.tags,
+    });
+  for (const b of Object.values(d.boards)) {
+    const pins = Object.values(d.pins).filter((p) => p.boardId === b.id);
+    out.push({
+      type: "board",
+      id: b.id,
+      title: b.title || "Board",
+      body: [b.description, ...pins.map((p) => `${p.caption} ${p.text} ${p.url}`)].join(" "),
+      route: `/inspiration/${b.id}`,
+      updatedAt: b.updatedAt,
+      tags: uniqTags([...b.tags, ...pins.flatMap((p) => p.tags)]),
+    });
+  }
   for (const c of HANDBOOK)
     for (const s of c.sections)
       out.push({
@@ -123,6 +151,8 @@ function docs(d: AppData): Doc[] {
       });
   return out;
 }
+
+const uniqTags = (t: string[]) => Array.from(new Set(t));
 
 function snippetFor(body: string, terms: string[]): string {
   const plain = excerpt(body, 100000);
@@ -177,5 +207,7 @@ export const RESULT_LABEL: Record<ResultType, string> = {
   task: "Task",
   journal: "Journal",
   inbox: "Inbox",
+  checklist: "Checklist",
+  board: "Inspiration",
   handbook: "Knowledge",
 };

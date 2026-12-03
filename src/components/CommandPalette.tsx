@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowRight, Plus, Search, type LucideIcon } from "lucide-react";
 import { Modal } from "./Modal";
 import { useAppData } from "../data/store";
-import { createIdea, createProject, createResearch, createTask } from "../data/actions";
+import { createBoard, createChecklist, createIdea, createProject, createResearch, createTask } from "../data/actions";
 import { describe } from "../data/selectors";
 import { RESULT_LABEL, search } from "../lib/search";
 import { cx, todayKey } from "../lib/utils";
@@ -53,9 +53,11 @@ export function CommandPalette({ open, initialQuery, onClose }: { open: boolean;
           go("/tasks");
         },
       },
+      { id: "new-board", group: "Create", label: "New inspiration board", icon: Plus, run: () => go(`/inspiration/${createBoard({ title: "New board" }).id}`) },
+      { id: "new-checklist", group: "Create", label: "New global checklist", icon: Plus, run: () => go(`/checklists#${createChecklist({ title: "Checklist" }).id}`) },
       { id: "journal", group: "Create", label: "Write today's journal", icon: Plus, run: () => go(`/journal/${todayKey()}`) },
     ];
-    const nav: Item[] = [...NAV, { to: "/settings", label: "Settings", icon: ArrowRight, key: "s" }].map((n) => ({
+    const nav: Item[] = [...NAV, { to: "/settings", label: "Settings" }].map((n) => ({
       id: `nav-${n.to}`,
       group: "Go to",
       label: n.label,

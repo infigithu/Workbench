@@ -2,6 +2,10 @@
 // Normalisers make old or partial records safe: missing fields get defaults.
 import type {
   AppData,
+  Board,
+  Checklist,
+  ChecklistItem,
+  Connection,
   Idea,
   InboxItem,
   JournalEntry,
@@ -9,13 +13,23 @@ import type {
   Project,
   ResearchItem,
   ScoreKey,
+  Pin,
   Task,
+  Template,
   WorksheetKey,
 } from "./types";
-import { OPS_FIELDS, SCORE_FACTORS, WORKSHEET_FIELDS } from "./meta";
+import { COLORS, OPS_FIELDS, SCORE_FACTORS, WORKSHEET_FIELDS } from "./meta";
+import { CHECKLIST } from "../content/handbook";
+import { HANDBOOK_TEMPLATE_ID, handbookSectionLabel } from "./templates";
 import { nowIso, uid } from "../lib/utils";
 
-export const SCHEMA_VERSION = 1;
+/**
+ * v1: original model.
+ * v2: checklists, templates, boards, pins, connections, tagMeta, universe;
+ *     project.icon/color; task.subtasks. project.checklist (handbook keys) migrates
+ *     to a Checklist record created from the handbook template.
+ */
+export const SCHEMA_VERSION = 2;
 
 export function emptyData(): AppData {
   return {
@@ -26,6 +40,13 @@ export function emptyData(): AppData {
     projects: {},
     tasks: {},
     journal: {},
+    checklists: {},
+    templates: {},
+    boards: {},
+    pins: {},
+    connections: {},
+    tagMeta: {},
+    universe: {},
     recent: [],
   };
 }
@@ -91,13 +112,14 @@ export function newProject(p: Partial<Project> = {}): Project {
     ...b,
     name: "",
     description: "",
+    icon: "",
+    color: "",
     status: "planning",
     portfolio: null,
     domain: "",
     renewalDate: "",
     nextReview: "",
     notes: "",
-    checklist: {},
     ops: emptyOps(),
     links: [],
     activity: [{ id: uid(), at: b.createdAt, text: "Project created", source: "auto" }],
@@ -110,6 +132,7 @@ export function newTask(p: Partial<Task> = {}): Task {
     ...base(),
     title: "",
     notes: "",
+    subtasks: [],
     due: "",
     priority: "medium",
     done: false,
@@ -123,6 +146,38 @@ export function newTask(p: Partial<Task> = {}): Task {
 export function newJournal(date: string, body = ""): JournalEntry {
   const t = nowIso();
   return { id: date, body, createdAt: t, updatedAt: t, tags: [] };
+}
+
+export function newChecklistItem(p: Partial<ChecklistItem> = {}): ChecklistItem {
+  return { id: uid(), text: "", done: false, section: "", ...p };
+}
+
+export function newChecklist(p: Partial<Checklist> = {}): Checklist {
+  return { ...base(), title: "", projectId: null, templateId: "", items: [], ...p };
+}
+
+export function newTemplate(p: Partial<Template> = {}): Template {
+  return { ...base(), kind: "checklist", title: "", description: "", body: "", items: [], ...p };
+}
+
+export function newBoard(p: Partial<Board> = {}): Board {
+  return { ...base(), title: "", description: "", projectId: null, ...p };
+}
+
+export function newPin(p: Partial<Pin> = {}): Pin {
+  return { ...base(), boardId: "", kind: "note", url: "", text: "", caption: "", ...p };
+}
+
+export function newConnection(p: Partial<Connection> = {}): Connection {
+  return { ...base(), from: { collection: "projects", id: "" }, to: { collection: "projects", id: "" }, label: "", color: "", ...p };
+}
+
+/** Converts the v1 handbook checklist map ({"A-1": true}) into a Checklist record. */
+export function checklistFromHandbookMap(projectId: string, map: Record<string, boolean>): Checklist {
+  const items = CHECKLIST.flatMap((s) =>
+    s.items.map((i) => newChecklistItem({ text: i.label, section: handbookSectionLabel(s.letter, s.title), done: !!map[i.key] })),
+  );
+  return newChecklist({ title: "Launch checklist", projectId, templateId: HANDBOOK_TEMPLATE_ID, items });
 }
 
 // ---------- normalisation (load / import) ----------
@@ -150,7 +205,7 @@ function normaliseMap<T extends { id: string }>(raw: unknown, make: (p: Partial<
  */
 export function normaliseData(raw: unknown): AppData {
   if (!isObj(raw)) throw new Error("Not a Workbench data file.");
-  const known = ["inbox", "ideas", "research", "projects", "tasks", "journal"];
+  const known = ["inbox", "ideas", "research", "projects", "tasks", "journal", "checklists", "boards"];
   if (!known.some((k) => k in raw)) throw new Error("No Workbench collections found in this file.");
 
   const data = emptyData();
@@ -164,9 +219,49 @@ export function normaliseData(raw: unknown): AppData {
     }),
   );
   data.research = normaliseMap(raw.research, newResearch);
-  data.projects = normaliseMap(raw.projects, (p) => newProject({ ...p, ops: { ...emptyOps(), ...(p.ops ?? {}) } }));
-  data.tasks = normaliseMap(raw.tasks, newTask);
+  const validColor = (c: unknown) => (COLORS.some((x) => x.value === c) ? (c as Project["color"]) : "");
+  data.projects = normaliseMap(raw.projects, (p) => {
+    const { checklist: _legacy, ...rest } = p as Partial<Project> & { checklist?: unknown };
+    return newProject({ ...rest, color: validColor(rest.color), icon: typeof rest.icon === "string" ? rest.icon : "", ops: { ...emptyOps(), ...(rest.ops ?? {}) } });
+  });
+  data.tasks = normaliseMap(raw.tasks, (p) => newTask({ ...p, subtasks: Array.isArray(p.subtasks) ? p.subtasks.filter((x) => isObj(x)).map((x) => ({ id: x.id || uid(), text: String(x.text ?? ""), done: !!x.done })) : [] }));
   data.journal = normaliseMap(raw.journal, (p) => ({ ...newJournal(p.id ?? ""), ...p }) as JournalEntry);
+  data.checklists = normaliseMap(raw.checklists, (p) =>
+    newChecklist({ ...p, items: Array.isArray(p.items) ? p.items.filter((x) => isObj(x)).map((x) => newChecklistItem(x)) : [] }),
+  );
+  data.templates = normaliseMap(raw.templates, (p) =>
+    newTemplate({ ...p, items: Array.isArray(p.items) ? p.items.filter((x) => isObj(x)).map((x) => ({ text: String(x.text ?? ""), section: String(x.section ?? "") })) : [] }),
+  );
+  data.boards = normaliseMap(raw.boards, newBoard);
+  data.pins = normaliseMap(raw.pins, newPin);
+  data.connections = normaliseMap(raw.connections, (p) => newConnection({ ...p, color: validColor(p.color) }));
+  data.connections = Object.fromEntries(Object.entries(data.connections).filter(([, c]) => isObj(c.from) && isObj(c.to) && c.from.id && c.to.id));
+  data.tagMeta = isObj(raw.tagMeta)
+    ? Object.fromEntries(
+        Object.entries(raw.tagMeta)
+          .filter(([, v]) => isObj(v))
+          .map(([k, v]) => [k, { color: validColor((v as AnyRecord).color), hidden: !!(v as AnyRecord).hidden }]),
+      )
+    : {};
+  data.universe = isObj(raw.universe)
+    ? Object.fromEntries(
+        Object.entries(raw.universe).filter(([, v]) => isObj(v) && Number.isFinite((v as AnyRecord).x) && Number.isFinite((v as AnyRecord).y)),
+      ) as AppData["universe"]
+    : {};
+
+  // v1 → v2: the handbook checklist map on each project becomes a Checklist record.
+  if (isObj(raw.projects)) {
+    for (const [key, value] of Object.entries(raw.projects)) {
+      if (!isObj(value) || !isObj(value.checklist)) continue;
+      const id = (value.id as string) || key;
+      const map = value.checklist as Record<string, boolean>;
+      const alreadyMigrated = Object.values(data.checklists).some((c) => c.projectId === id && c.templateId === HANDBOOK_TEMPLATE_ID);
+      if (!alreadyMigrated && Object.values(map).some(Boolean)) {
+        const c = checklistFromHandbookMap(id, map);
+        data.checklists[c.id] = c;
+      }
+    }
+  }
   data.recent = Array.isArray(raw.recent)
     ? (raw.recent as AppData["recent"]).filter((r) => isObj(r) && r.collection && r.id)
     : [];

@@ -11,12 +11,16 @@ const SHORTCUTS: [string, string][] = [
   ["⌘/Ctrl + K", "Command palette and search"],
   ["C", "Quick capture"],
   ["/", "Search"],
-  ["G then H · I · D · R · P · T · J · K", "Go to Home, Inbox, Ideas, Research, Projects, Tasks, Journal, Knowledge"],
+  ["G then H · I · T", "Go to Dashboard, Inbox, Tasks"],
+  ["G then D · P · R · B · L · U", "Go to Ideas, Projects, Research, Inspiration (boards), Checklists, Universe"],
+  ["G then J · K · M", "Go to Journal, Knowledge, Templates"],
   ["G then S", "Settings"],
   ["⌘/Ctrl + Enter", "Save capture · switch editor to Read"],
   ["⌘B · ⌘I · ⌘E", "Bold · italic · inline code (editor)"],
   ["⌘⇧K", "Insert link (editor)"],
   ["Tab · ⇧Tab", "Indent · outdent list (editor)"],
+  ["Alt + ↑ / ↓", "Move a checklist item"],
+  ["Shift + click", "Connect two dots (Universe)"],
 ];
 
 export function SettingsPage() {
@@ -32,6 +36,11 @@ export function SettingsPage() {
     Projects: Object.keys(data.projects).length,
     Tasks: Object.keys(data.tasks).length,
     "Journal entries": Object.keys(data.journal).length,
+    Checklists: Object.keys(data.checklists).length,
+    "Inspiration boards": Object.keys(data.boards).length,
+    Pins: Object.keys(data.pins).length,
+    Connections: Object.keys(data.connections).length,
+    "Your templates": Object.keys(data.templates).length,
   };
 
   const exportData = () => {
@@ -66,7 +75,7 @@ export function SettingsPage() {
   const reset = async () => {
     const ok = await confirm({
       title: "Delete all data?",
-      message: "Every inbox item, idea, research entry, project, task and journal entry in this browser will be removed. This can't be undone.",
+      message: "Every inbox item, idea, research entry, project, task, checklist, board, template and journal entry in this browser will be removed. This can't be undone.",
       confirmLabel: "Delete everything",
       danger: true,
     });
@@ -98,8 +107,8 @@ export function SettingsPage() {
 
       <Section title="Your data">
         <p className="small">
-          Everything is stored in <strong>this browser</strong> (local storage) and saves automatically. Nothing is sent to a server. Clearing browser data
-          or using another device means starting empty, so <strong>export a backup regularly</strong>.
+          Everything is stored in <strong>this browser</strong> (local storage) and saves automatically. Nothing is sent to a server. Images and videos on
+          boards are stored as links, not files. Clearing browser data or using another device means starting empty, so <strong>export a backup regularly</strong>.
         </p>
         <dl className="stats">
           {Object.entries(counts).map(([k, v]) => (
@@ -153,7 +162,7 @@ export function SettingsPage() {
       </Section>
 
       <Section title="About">
-        <p className="small muted">Workbench 0.1 · Local-first. A database and sync are planned; see docs/ROADMAP.md in the project.</p>
+        <p className="small muted">Workbench 0.2 · Local-first. A database and sync are planned; see docs/ROADMAP.md in the project.</p>
       </Section>
     </div>
   );

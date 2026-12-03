@@ -10,13 +10,17 @@ projects that come out of them.
 
 | Area | Purpose |
 | --- | --- |
-| **Home** | Daily start page: capture box, today's tasks, inbox, ideas in play, active projects, renewals coming up, "continue where you left off", today's journal. |
+| **Dashboard** | Everything at a glance: counts per category, how each category splits, today's tasks, momentum, active projects on their progress timelines, best ideas, inbox, top tags, what's coming up. |
 | **Inbox** | Everything captured lands here first. Triage each item into an Idea, Research entry, Note or Task in one click. |
 | **Ideas** | Idea pipeline (Raw → Exploring → Researching → Validated → In progress → On hold → Completed / Rejected). Each idea has a 7-factor opportunity score (out of 35), the research worksheet, search-query and competitor tables, a decision gate, and one-click "Start project". |
 | **Research** | One library for research, notes, resources, competitors and snippets. Source URL, takeaways, observations, tags, links to ideas and projects. Pin important entries. |
-| **Projects** | Hub per project: notes, links, linked ideas/research/tasks, the 91-item launch checklist (A–J), the operations record, domain renewal and review dates, and an activity log. |
-| **Tasks** | Today (incl. overdue), Upcoming, No date, Completed, All. Priority, due date, project. |
-| **Journal** | One entry per day with prompts; browse by date. |
+| **Projects** | Hub per project with an optional icon and colour: progress timeline, notes, links, tasks, research, checklists, inspiration boards, operations record, dates and activity log. |
+| **Checklists** | Editable checklists per project or global, built from templates (incl. the handbook's 91-item launch checklist) or by hand. Drag to reorder. |
+| **Inspiration** | Moodboards of images, videos, links, notes, colours and code (stored as links). Move pins between project and global boards. |
+| **Universe** | A dot graph of projects, ideas, research and boards. See relations and draw your own coloured connections. |
+| **Templates** | Built-in and your own templates for checklists, research entries and journal pages. |
+| **Tasks** | Today (incl. overdue), Upcoming (by day), No date, Completed, All. Subtasks, quick due dates, priority, project. |
+| **Journal** | One entry per day; start from a template (daily log, weekly review, learning log, build log, reflection). |
 | **Knowledge** | The Micro-Tool Website Handbook, full text, navigable by module and searchable. Any section can be saved as a note, turned into a task or idea, or added to a project. |
 | **Search** | ⌘K palette and a full search page across everything, including the handbook. Supports `#tag` and `type:idea`. |
 

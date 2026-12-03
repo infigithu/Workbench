@@ -20,7 +20,13 @@ function IdeaRow({ idea }: { idea: Idea }) {
       <Link to={`/ideas/${idea.id}`} className="row-main idea-row">
         <span className="row-title">{idea.title || "Untitled idea"}</span>
         <Status tone={toneOf(IDEA_STATUSES, idea.status)}>{labelOf(IDEA_STATUSES, idea.status)}</Status>
-        <span className="row-meta score-cell">{s.scored ? `${s.total}/${s.max}` : "—"}</span>
+        {idea.category && <span className="kind-tag hide-sm">{idea.category}</span>}
+        <span className="score-mini" title={s.scored ? `Score ${s.total} of ${s.max}` : "Not scored yet"}>
+          <span className="bar-track">
+            <span className="bar-fill" style={{ width: `${s.max ? (s.total / s.max) * 100 : 0}%` }} />
+          </span>
+          <span className="tabular small">{s.scored ? `${s.total}/${s.max}` : "—"}</span>
+        </span>
         <span className="row-meta hide-sm">{idea.decision ? DECISION_LABEL[idea.decision] : ""}</span>
         <span className="row-meta hide-sm">{timeAgo(idea.updatedAt)}</span>
       </Link>
@@ -110,7 +116,12 @@ export function IdeasPage() {
                       <li key={i.id}>
                         <Link to={`/ideas/${i.id}`} className={cx("board-card")}>
                           <span>{i.title || "Untitled idea"}</span>
-                          <span className="muted small">{s.scored ? `Score ${s.total}/${s.max}` : "Not scored"}</span>
+                          <span className="board-card-score">
+                            <span className="bar-track">
+                              <span className="bar-fill" style={{ width: `${s.max ? (s.total / s.max) * 100 : 0}%` }} />
+                            </span>
+                            <span className="muted small tabular">{s.scored ? `${s.total}/${s.max}` : "Not scored"}</span>
+                          </span>
                         </Link>
                       </li>
                     );

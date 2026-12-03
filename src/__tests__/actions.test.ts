@@ -9,13 +9,14 @@ import {
   deleteProject,
   linkResearch,
   promoteIdeaToProject,
-  toggleChecklist,
   toggleTask,
   triageInbox,
   updateIdea,
   updateProject,
 } from "../data/actions";
-import { scoreTotal, checklistProgress, filterTasks } from "../data/selectors";
+import { scoreTotal, filterTasks, projectProgress } from "../data/selectors";
+import { createChecklist, toggleChecklistItem } from "../data/actions";
+import { HANDBOOK_TEMPLATE_ID } from "../data/templates";
 import { normaliseData } from "../data/factories";
 import { addDays, todayKey } from "../lib/utils";
 
@@ -64,11 +65,13 @@ describe("ideas and projects", () => {
     const idea = createIdea({ title: "X" });
     const p = promoteIdeaToProject(idea.id)!;
     updateProject(p.id, { status: "building" });
-    toggleChecklist(p.id, "A-1", "A real user problem is clearly defined.");
+    const c = createChecklist({ projectId: p.id, templateId: HANDBOOK_TEMPLATE_ID });
+    toggleChecklistItem(c.id, c.items[0].id);
     const proj = getState().projects[p.id];
     expect(proj.activity[0].text).toMatch(/Checked/);
-    expect(proj.activity[1].text).toMatch(/Building/);
-    expect(checklistProgress(proj)).toEqual({ done: 1, total: 91 });
+    expect(proj.activity[1].text).toMatch(/Checklist added/);
+    expect(proj.activity[2].text).toMatch(/Building/);
+    expect(projectProgress(getState(), p.id)).toEqual({ done: 1, total: 91 });
   });
 
   it("cleans up references on delete", () => {

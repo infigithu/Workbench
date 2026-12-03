@@ -6,7 +6,7 @@ import { RESULT_LABEL, parseQuery, search, type ResultType } from "../lib/search
 import { Chip, EmptyState, Input, PageHeader } from "../components/ui";
 import { timeAgo } from "../lib/utils";
 
-const TYPES: ResultType[] = ["idea", "research", "project", "task", "journal", "inbox", "handbook"];
+const TYPES: ResultType[] = ["idea", "research", "project", "task", "checklist", "board", "journal", "inbox", "handbook"];
 
 export function SearchPage() {
   const data = useAppData();
@@ -23,7 +23,12 @@ export function SearchPage() {
   };
   const toggleTag = (tag: string) => {
     const token = `#${tag}`;
-    setQ(parsed.tags.includes(tag) ? q.replace(token, "").replace(/\s+/g, " ").trim() : `${q} ${token}`.trim());
+    // Remove the exact token only (so "#ui" doesn't strip part of "#ui-design").
+    const without = q
+      .split(/\s+/)
+      .filter((w) => w.toLowerCase() !== token)
+      .join(" ");
+    setQ(parsed.tags.includes(tag) ? without : `${q} ${token}`.trim());
   };
 
   const counts = TYPES.map((t) => ({ t, n: results.filter((r) => r.type === t).length }));
@@ -41,7 +46,7 @@ export function SearchPage() {
       </div>
       {tags.length > 0 && (
         <div className="chips filter-bar" role="group" aria-label="Filter by tag">
-          {tags.map(({ tag }) => (
+          {tags.filter(({ tag }) => !data.tagMeta[tag]?.hidden || parsed.tags.includes(tag)).map(({ tag }) => (
             <Chip key={tag} selected={parsed.tags.includes(tag)} onClick={() => toggleTag(tag)}>
               #{tag}
             </Chip>

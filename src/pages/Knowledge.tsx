@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { CheckSquare, FileText, FolderKanban, Lightbulb, Search } from "lucide-react";
 import { HANDBOOK, getChapter, type HandbookChapter, type HandbookSection } from "../content/handbook";
 import { useAppData } from "../data/store";
-import { createIdea, createResearch, createTask } from "../data/actions";
+import { createIdea, createProject, createResearch, createTask } from "../data/actions";
 import { Button, Input } from "../components/ui";
 import { MarkdownView } from "../components/Markdown";
 import { Picker } from "../components/Picker";
@@ -25,7 +25,7 @@ function SectionBlock({ chapter, section, onLinkProject }: { chapter: HandbookCh
     toast("Saved as note", { label: "Open", run: () => navigate(`/research/${r.id}`) });
   };
   const makeTask = () => {
-    createTask({ title: `Apply: ${title}`, notes: `From the handbook — ${chapter.title} › ${title}\n/knowledge/${chapter.slug}#${section.id}` });
+    createTask({ title: `Apply: ${title}`, notes: `From the handbook: ${chapter.title} › ${title}` });
     toast("Task created", { label: "Open tasks", run: () => navigate("/tasks") });
   };
   const makeIdea = () => {
@@ -87,6 +87,21 @@ export function KnowledgePage() {
 
   const projectOptions = useMemo(() => Object.values(data.projects).map((p) => ({ id: p.id, label: p.name || "Untitled project" })), [data.projects]);
   const idx = HANDBOOK.indexOf(chapter);
+
+  /** Saves the section as a note linked to the project (works for new projects too). */
+  const addToProject = (projectId: string) => {
+    if (!linking) return;
+    createResearch({
+      kind: "note",
+      title: sectionTitle(chapter, linking),
+      body: linking.markdown,
+      handbookRef: `${chapter.slug}#${linking.id}`,
+      projectIds: [projectId],
+      tags: ["handbook"],
+    });
+    setLinking(null);
+    toast("Added to project as a note", { label: "Open project", run: () => navigate(`/projects/${projectId}?tab=work`) });
+  };
 
   return (
     <div className="page page-wide kb">
@@ -169,22 +184,12 @@ export function KnowledgePage() {
 
       <Picker
         open={!!linking}
-        title="Add this section to a project"
+        title="Add this section to a project (type a name to create one)"
         options={projectOptions}
         selected={[]}
-        onToggle={(projectId) => {
-          if (!linking) return;
-          createResearch({
-            kind: "note",
-            title: sectionTitle(chapter, linking),
-            body: linking.markdown,
-            handbookRef: `${chapter.slug}#${linking.id}`,
-            projectIds: [projectId],
-            tags: ["handbook"],
-          });
-          setLinking(null);
-          toast("Added to project as a note", { label: "Open project", run: () => navigate(`/projects/${projectId}`) });
-        }}
+        onToggle={(projectId) => addToProject(projectId)}
+        onCreate={(name) => addToProject(createProject({ name }).id)}
+        createLabel="New project"
         onClose={() => setLinking(null)}
       />
     </div>

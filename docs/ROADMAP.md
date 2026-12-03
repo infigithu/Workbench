@@ -5,11 +5,18 @@ Local-first tool with all core areas working: capture, inbox triage, ideas with 
 research library, projects with checklist/ops/activity, tasks, journal, knowledge base, global
 search, export/import.
 
+## v0.2 (done)
+Bold theme, Dashboard, project icons and colours, progress timeline, editable checklists with templates
+(project and global), research and journal templates, inspiration boards with pins you can move between
+boards, Universe graph with drawn connections, tag manager, subtasks, editor toolbar with code highlighting,
+callouts and image/video embeds.
+
 ## Known limitations
 - Data lives in one browser. There's no sync between devices, and clearing site data erases it (export backups).
 - `localStorage` is limited to roughly 5 MB, which is plenty for text but not for files.
 - URLs are stored, not fetched: no automatic titles or summaries (browsers block cross-site fetches without a server).
-- No file or image attachments.
+- No file uploads: images and videos on boards and in notes are **links** only. If the source removes them, they stop showing.
+- No calendar sync. Google Calendar was considered and skipped for now (it needs OAuth and a backend).
 - Single user; no authentication (not needed while everything stays local).
 
 ## Next: database (v0.2)
@@ -28,7 +35,8 @@ The UI never touches storage directly. Everything goes through `StorageAdapter` 
 
 ## Later
 - Server-side URL metadata fetch (title, description) with SSRF protection.
-- Attachments (screenshots, PDFs) via object storage.
+- Attachments (screenshots, PDFs, uploaded images/videos) via object storage once there is a backend.
+- Calendar: an "Add to Google Calendar" link and .ics export for dated tasks; full sync later.
 - Weekly review screen (empty inbox, re-score ideas, check renewals).
 - Reminders/notifications for due tasks and domain renewals.
 - Import more documents into Knowledge (any Markdown file).

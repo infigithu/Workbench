@@ -3,18 +3,41 @@
 import type {
   ActivityEntry,
   AppData,
+  Board,
+  Checklist,
+  ChecklistItem,
   CollectionKey,
+  ColorKey,
+  Connection,
   EntityMap,
   ID,
   Idea,
   InboxItem,
   JournalEntry,
+  NodeRef,
+  Pin,
   Project,
   ResearchItem,
   Task,
+  TagMeta,
+  Template,
 } from "./types";
 import { getState, setState } from "./store";
-import { newIdea, newInboxItem, newJournal, newProject, newResearch, newTask } from "./factories";
+import {
+  newBoard,
+  newChecklist,
+  newChecklistItem,
+  newConnection,
+  newIdea,
+  newInboxItem,
+  newJournal,
+  newPin,
+  newProject,
+  newResearch,
+  newTask,
+  newTemplate,
+} from "./factories";
+import { findTemplate } from "./templates";
 import { IDEA_STATUSES, PROJECT_STATUSES, labelOf } from "./meta";
 import { isUrl, normaliseTag, nowIso, uid, uniq } from "../lib/utils";
 
@@ -41,6 +64,14 @@ function dropFromMap<T>(map: Record<string, T>, id: ID): Record<string, T> {
 
 function dropRecent(s: AppData, collection: CollectionKey, id: ID): AppData["recent"] {
   return s.recent.filter((r) => !(r.collection === collection && r.id === id));
+}
+
+/** Removes Universe connections and the saved dot position for a deleted record. */
+function dropNode(s: AppData, collection: NodeRef["collection"], id: ID): Pick<AppData, "connections" | "universe"> {
+  const hit = (r: NodeRef) => r.collection === collection && r.id === id;
+  const connections = Object.fromEntries(Object.entries(s.connections).filter(([, c]) => !hit(c.from) && !hit(c.to)));
+  const { [`${collection}:${id}`]: _pos, ...universe } = s.universe;
+  return { connections, universe };
 }
 
 // ---------- recent ----------
@@ -130,7 +161,7 @@ export function deleteIdea(id: ID) {
     const tasks = Object.fromEntries(
       Object.entries(s.tasks).map(([k, t]) => (t.ideaId === id ? [k, { ...t, ideaId: null }] : [k, t])),
     );
-    return { ...s, ideas: dropFromMap(s.ideas, id), research, tasks, recent: dropRecent(s, "ideas", id) };
+    return { ...s, ideas: dropFromMap(s.ideas, id), research, tasks, recent: dropRecent(s, "ideas", id), ...dropNode(s, "ideas", id) };
   });
 }
 
@@ -182,7 +213,7 @@ export function createResearch(p: Partial<ResearchItem> = {}): ResearchItem {
 export const updateResearch = (id: ID, patch: Partial<ResearchItem>) => patchEntity("research", id, patch);
 
 export function deleteResearch(id: ID) {
-  setState((s) => ({ ...s, research: dropFromMap(s.research, id), recent: dropRecent(s, "research", id) }));
+  setState((s) => ({ ...s, research: dropFromMap(s.research, id), recent: dropRecent(s, "research", id), ...dropNode(s, "research", id) }));
 }
 
 export function linkResearch(researchId: ID, target: { ideaId?: ID; projectId?: ID }, linked: boolean) {
@@ -217,14 +248,6 @@ export function logActivity(projectId: ID, text: string, source: ActivityEntry["
   });
 }
 
-export function toggleChecklist(projectId: ID, key: string, label: string) {
-  const p = getState().projects[projectId];
-  if (!p) return;
-  const done = !p.checklist[key];
-  patchEntity("projects", projectId, { checklist: { ...p.checklist, [key]: done } });
-  if (done) logActivity(projectId, `Checked: ${label}`);
-}
-
 export function deleteProject(id: ID) {
   setState((s) => {
     const ideas = Object.fromEntries(
@@ -238,7 +261,22 @@ export function deleteProject(id: ID) {
     const tasks = Object.fromEntries(
       Object.entries(s.tasks).map(([k, t]) => (t.projectId === id ? [k, { ...t, projectId: null }] : [k, t])),
     );
-    return { ...s, projects: dropFromMap(s.projects, id), ideas, research, tasks, recent: dropRecent(s, "projects", id) };
+    // Project checklists go with the project; its inspiration boards are kept as global boards.
+    const checklists = Object.fromEntries(Object.entries(s.checklists).filter(([, c]) => c.projectId !== id));
+    const boards = Object.fromEntries(
+      Object.entries(s.boards).map(([k, b]) => (b.projectId === id ? [k, { ...b, projectId: null }] : [k, b])),
+    );
+    return {
+      ...s,
+      projects: dropFromMap(s.projects, id),
+      ideas,
+      research,
+      tasks,
+      checklists,
+      boards,
+      recent: dropRecent(s, "projects", id),
+      ...dropNode(s, "projects", id),
+    };
   });
 }
 
@@ -280,4 +318,212 @@ export function saveJournal(date: string, body: string) {
 
 export function deleteJournal(date: string) {
   setState((s) => ({ ...s, journal: dropFromMap(s.journal, date), recent: dropRecent(s, "journal", date) }));
+}
+
+// ---------- subtasks ----------
+function patchSubtasks(taskId: ID, fn: (list: Task["subtasks"]) => Task["subtasks"]) {
+  const t = getState().tasks[taskId];
+  if (t) updateTask(taskId, { subtasks: fn(t.subtasks) });
+}
+
+export const addSubtask = (taskId: ID, text: string) => patchSubtasks(taskId, (l) => [...l, { id: uid(), text: text.trim(), done: false }]);
+export const toggleSubtask = (taskId: ID, id: ID) => patchSubtasks(taskId, (l) => l.map((x) => (x.id === id ? { ...x, done: !x.done } : x)));
+export const renameSubtask = (taskId: ID, id: ID, text: string) => patchSubtasks(taskId, (l) => l.map((x) => (x.id === id ? { ...x, text } : x)));
+export const removeSubtask = (taskId: ID, id: ID) => patchSubtasks(taskId, (l) => l.filter((x) => x.id !== id));
+
+// ---------- checklists ----------
+/** Creates a checklist, optionally filled from a built-in or user template. */
+export function createChecklist(p: { projectId?: ID | null; templateId?: string; title?: string } = {}): Checklist {
+  const tpl = p.templateId ? findTemplate(getState().templates, p.templateId) : undefined;
+  const c = newChecklist({
+    title: p.title ?? tpl?.title ?? "Checklist",
+    projectId: p.projectId ?? null,
+    templateId: tpl?.id ?? "",
+    items: (tpl?.items ?? []).map((i) => newChecklistItem({ text: i.text, section: i.section })),
+  });
+  setState((s) => put(s, "checklists", c));
+  if (c.projectId) logActivity(c.projectId, `Checklist added: ${c.title}`);
+  return c;
+}
+
+export const updateChecklist = (id: ID, patch: Partial<Checklist>) => patchEntity("checklists", id, patch);
+
+export function deleteChecklist(id: ID) {
+  setState((s) => ({ ...s, checklists: dropFromMap(s.checklists, id) }));
+}
+
+export function restoreChecklist(c: Checklist) {
+  setState((s) => put(s, "checklists", c));
+}
+
+function patchItems(id: ID, fn: (items: ChecklistItem[]) => ChecklistItem[]) {
+  const c = getState().checklists[id];
+  if (c) updateChecklist(id, { items: fn(c.items) });
+}
+
+export function addChecklistItem(id: ID, text: string, section = ""): void {
+  if (!text.trim()) return;
+  patchItems(id, (items) => [...items, newChecklistItem({ text: text.trim(), section })]);
+}
+
+export const updateChecklistItem = (id: ID, itemId: ID, patch: Partial<ChecklistItem>) =>
+  patchItems(id, (items) => items.map((i) => (i.id === itemId ? { ...i, ...patch } : i)));
+
+export const removeChecklistItem = (id: ID, itemId: ID) => patchItems(id, (items) => items.filter((i) => i.id !== itemId));
+
+/** Moves an item to a new index (used by drag and drop and Alt+arrow keys). */
+export function moveChecklistItem(id: ID, itemId: ID, toIndex: number) {
+  patchItems(id, (items) => {
+    const from = items.findIndex((i) => i.id === itemId);
+    if (from < 0) return items;
+    const next = [...items];
+    const [moved] = next.splice(from, 1);
+    const to = Math.max(0, Math.min(next.length, toIndex));
+    // The item joins the section it was dropped into (the item it lands before, or the last one).
+    const neighbour = next[to] ?? next[to - 1];
+    next.splice(to, 0, neighbour ? { ...moved, section: neighbour.section } : moved);
+    return next;
+  });
+}
+
+export function toggleChecklistItem(id: ID, itemId: ID) {
+  const c = getState().checklists[id];
+  const item = c?.items.find((i) => i.id === itemId);
+  if (!c || !item) return;
+  updateChecklistItem(id, itemId, { done: !item.done });
+  if (!item.done && c.projectId) logActivity(c.projectId, `Checked: ${item.text}`);
+}
+
+export const resetChecklist = (id: ID) => patchItems(id, (items) => items.map((i) => ({ ...i, done: false })));
+
+// ---------- templates ----------
+export function createTemplate(p: Partial<Template> = {}): Template {
+  const t = newTemplate(p);
+  setState((s) => put(s, "templates", t));
+  return t;
+}
+
+export const updateTemplate = (id: ID, patch: Partial<Template>) => patchEntity("templates", id, patch);
+
+export function deleteTemplate(id: ID) {
+  setState((s) => ({ ...s, templates: dropFromMap(s.templates, id) }));
+}
+
+/** Saves a checklist's items (unchecked) as a reusable user template. */
+export function saveChecklistAsTemplate(checklistId: ID): Template | null {
+  const c = getState().checklists[checklistId];
+  if (!c) return null;
+  return createTemplate({ kind: "checklist", title: c.title, items: c.items.map((i) => ({ text: i.text, section: i.section })) });
+}
+
+// ---------- inspiration boards ----------
+export function createBoard(p: Partial<Board> = {}): Board {
+  const b = newBoard({ title: "Inspiration", ...p });
+  setState((s) => put(s, "boards", b));
+  if (b.projectId) logActivity(b.projectId, `Board added: ${b.title}`);
+  return b;
+}
+
+export const updateBoard = (id: ID, patch: Partial<Board>) => patchEntity("boards", id, patch);
+
+/** Deletes a board and its pins. */
+export function deleteBoard(id: ID) {
+  setState((s) => ({
+    ...s,
+    boards: dropFromMap(s.boards, id),
+    pins: Object.fromEntries(Object.entries(s.pins).filter(([, p]) => p.boardId !== id)),
+    recent: dropRecent(s, "boards", id),
+    ...dropNode(s, "boards", id),
+  }));
+}
+
+export function createPin(p: Partial<Pin> & { boardId: ID }): Pin {
+  const pin = newPin(p);
+  setState((s) => put(s, "pins", pin));
+  return pin;
+}
+
+export const updatePin = (id: ID, patch: Partial<Pin>) => patchEntity("pins", id, patch);
+
+export function deletePin(id: ID) {
+  setState((s) => ({ ...s, pins: dropFromMap(s.pins, id) }));
+}
+
+export function restorePin(pin: Pin) {
+  setState((s) => put(s, "pins", pin));
+}
+
+/** "Swap" a pin to another board (global or another project's). */
+export function movePin(id: ID, boardId: ID) {
+  if (getState().boards[boardId]) updatePin(id, { boardId });
+}
+
+// ---------- universe ----------
+const sameRef = (a: NodeRef, b: NodeRef) => a.collection === b.collection && a.id === b.id;
+
+/** Links two records in the Universe. Returns the existing link if they are already connected. */
+export function connect(from: NodeRef, to: NodeRef, p: { label?: string; color?: ColorKey } = {}): Connection | null {
+  if (sameRef(from, to)) return null;
+  const existing = Object.values(getState().connections).find((c) => (sameRef(c.from, from) && sameRef(c.to, to)) || (sameRef(c.from, to) && sameRef(c.to, from)));
+  if (existing) return existing;
+  const c = newConnection({ from, to, label: p.label ?? "", color: p.color ?? "" });
+  setState((s) => put(s, "connections", c));
+  return c;
+}
+
+export const updateConnection = (id: ID, patch: Partial<Connection>) => patchEntity("connections", id, patch);
+
+export function deleteConnection(id: ID) {
+  setState((s) => ({ ...s, connections: dropFromMap(s.connections, id) }));
+}
+
+export function setNodePositions(positions: Record<string, { x: number; y: number }>) {
+  setState((s) => ({ ...s, universe: { ...s.universe, ...positions } }));
+}
+
+export function resetUniverseLayout() {
+  setState((s) => ({ ...s, universe: {} }));
+}
+
+// ---------- tags ----------
+const TAGGED: CollectionKey[] = ["inbox", "ideas", "research", "projects", "tasks", "journal", "checklists", "boards", "pins"];
+
+function mapTags(s: AppData, fn: (tags: string[]) => string[]): AppData {
+  const next = { ...s } as AppData;
+  for (const key of TAGGED) {
+    const map = s[key] as Record<string, { tags: string[] }>;
+    let changed = false;
+    const out: Record<string, unknown> = {};
+    for (const [id, e] of Object.entries(map)) {
+      const tags = fn(e.tags);
+      if (tags !== e.tags) changed = true;
+      out[id] = tags === e.tags ? e : { ...e, tags };
+    }
+    if (changed) (next as unknown as Record<string, unknown>)[key] = out;
+  }
+  return next;
+}
+
+/** Renames a tag everywhere. Renaming onto an existing tag merges them. */
+export function renameTag(from: string, to: string) {
+  const target = normaliseTag(to);
+  if (!target || target === from) return;
+  setState((s) => {
+    const next = mapTags(s, (tags) => (tags.includes(from) ? uniq(tags.map((t) => (t === from ? target : t))) : tags));
+    const { [from]: meta, ...rest } = s.tagMeta;
+    return { ...next, tagMeta: meta && !rest[target] ? { ...rest, [target]: meta } : rest };
+  });
+}
+
+/** Removes a tag from every record. */
+export function deleteTag(tag: string) {
+  setState((s) => {
+    const next = mapTags(s, (tags) => (tags.includes(tag) ? tags.filter((t) => t !== tag) : tags));
+    const { [tag]: _m, ...tagMeta } = s.tagMeta;
+    return { ...next, tagMeta };
+  });
+}
+
+export function setTagMeta(tag: string, patch: Partial<TagMeta>) {
+  setState((s) => ({ ...s, tagMeta: { ...s.tagMeta, [tag]: { ...{ color: "" as ColorKey, hidden: false }, ...s.tagMeta[tag], ...patch } } }));
 }

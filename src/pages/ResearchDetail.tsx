@@ -11,6 +11,7 @@ import { TagInput } from "../components/TagInput";
 import { Picker } from "../components/Picker";
 import { useFeedback } from "../components/feedback";
 import { resolveRef } from "../content/handbook";
+import { templatesOf } from "../data/templates";
 import { DetailTop, MissingRecord, TitleInput, useTouchRecent } from "./shared";
 import { hostname, safeHref } from "../lib/utils";
 
@@ -105,6 +106,18 @@ export function ResearchDetailPage() {
         <AutoTextarea value={item.takeaways} minRows={2} placeholder="The 2–5 things worth remembering." aria-label="Key takeaways" onChange={(e) => set({ takeaways: e.target.value })} />
       </Section>
 
+      {!item.body.trim() && (
+        <div className="template-strip">
+          <span className="muted small">Start from a template</span>
+          <div className="chips">
+            {templatesOf(data.templates, "research").map((t) => (
+              <button key={t.id} type="button" className="chip" title={t.description} onClick={() => set({ body: t.body, kind: t.id === "builtin:competitor" ? "competitor" : item.kind })}>
+                {t.title}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <Section>
         <MarkdownEditor label="Findings & content" value={item.body} onChange={(body) => set({ body })} preferRead placeholder="Quotes, findings, data, your summary. Markdown supported." />
       </Section>

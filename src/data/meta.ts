@@ -1,6 +1,9 @@
 // Labels and option lists shared by the UI. Keep wording here, not in components.
 import type {
+  ColorKey,
+  CollectionKey,
   IdeaStatus,
+  PinKind,
   InboxKind,
   OpsKey,
   Portfolio,
@@ -122,18 +125,40 @@ export function toneOf<T extends string>(list: { value: T; tone: Tone }[], value
   return list.find((o) => o.value === value)?.tone ?? "neutral";
 }
 
-export const JOURNAL_TEMPLATE = `## What I worked on
--
+/** Shared colour palette (CSS vars --c-<key>). Order matters: it is the chart/categorical order. */
+export const COLORS: { value: Exclude<ColorKey, "">; label: string }[] = [
+  { value: "blue", label: "Blue" },
+  { value: "orange", label: "Orange" },
+  { value: "aqua", label: "Aqua" },
+  { value: "yellow", label: "Yellow" },
+  { value: "magenta", label: "Magenta" },
+  { value: "green", label: "Green" },
+  { value: "violet", label: "Violet" },
+  { value: "red", label: "Red" },
+];
 
-## What I learned
--
+/** CSS colour expression for a palette key ("" falls back to the given default). */
+export function colorVar(key: ColorKey | undefined, fallback = "var(--text-3)"): string {
+  return key ? `var(--c-${key})` : fallback;
+}
 
-## Ideas that came to mind
--
+/** Identity colour of each kind of record. Used by the dashboard, universe and sidebar. */
+export const ENTITY_COLOR: Partial<Record<CollectionKey, Exclude<ColorKey, "">>> = {
+  projects: "blue",
+  ideas: "orange",
+  research: "aqua",
+  inbox: "yellow",
+  journal: "magenta",
+  tasks: "green",
+  boards: "violet",
+  checklists: "red",
+};
 
-## Observations
--
-
-## Explore later
--
-`;
+export const PIN_KINDS: { value: PinKind; label: string }[] = [
+  { value: "image", label: "Image" },
+  { value: "video", label: "Video" },
+  { value: "link", label: "Link" },
+  { value: "note", label: "Note" },
+  { value: "color", label: "Colour" },
+  { value: "code", label: "Code" },
+];

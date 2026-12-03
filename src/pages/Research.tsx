@@ -7,6 +7,7 @@ import { RESEARCH_KINDS, labelOf } from "../data/meta";
 import type { ResearchKind } from "../data/types";
 import { byUpdated } from "../data/selectors";
 import { Button, Chip, EmptyState, Input, PageHeader } from "../components/ui";
+import { TemplatePicker } from "../components/TemplatePicker";
 import { excerpt, hostname, isUrl, safeHref, timeAgo } from "../lib/utils";
 
 export function ResearchPage() {
@@ -16,6 +17,7 @@ export function ResearchPage() {
   const [tag, setTag] = useState("");
   const [filter, setFilter] = useState("");
   const [quick, setQuick] = useState("");
+  const [picking, setPicking] = useState(false);
 
   const all = useMemo(() => Object.values(data.research).sort((a, b) => Number(b.pinned) - Number(a.pinned) || byUpdated(a, b)), [data.research]);
   const tags = useMemo(() => Array.from(new Set(all.flatMap((r) => r.tags))).sort(), [all]);
@@ -50,12 +52,19 @@ export function ResearchPage() {
         title="Research"
         subtitle="Your library: findings, sources, competitors, notes and useful resources, linked to ideas and projects."
         actions={
-          <Button variant="primary" icon={Plus} onClick={() => navigate(`/research/${createResearch({ kind: kind === "all" ? "research" : kind }).id}`)}>
+          <Button variant="primary" icon={Plus} onClick={() => setPicking(true)}>
             New entry
           </Button>
         }
       />
 
+      <TemplatePicker
+        open={picking}
+        kind="research"
+        title="New research entry"
+        onClose={() => setPicking(false)}
+        onPick={(t) => navigate(`/research/${createResearch({ kind: kind === "all" ? (t?.id === "builtin:competitor" ? "competitor" : "research") : kind, body: t?.body ?? "" }).id}`)}
+      />
       <form
         className="quick-add"
         onSubmit={(e) => {

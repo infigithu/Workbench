@@ -1,43 +1,52 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { BookOpen, ChevronDown, ChevronRight, ExternalLink, Plus, Trash2 } from "lucide-react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { BookOpen, ExternalLink, MoreHorizontal, Palette, Plus, Trash2 } from "lucide-react";
 import { useAppData } from "../data/store";
-import { createResearch, deleteProject, linkResearch, logActivity, toggleChecklist, updateIdea, updateProject } from "../data/actions";
-import { IDEA_STATUSES, OPS_FIELDS, PORTFOLIO_OPTIONS, PROJECT_STATUSES, RESEARCH_KINDS, labelOf, toneOf } from "../data/meta";
+import { createBoard, createChecklist, createResearch, deleteBoard, deleteProject, linkResearch, logActivity, updateBoard, updateIdea, updateProject } from "../data/actions";
+import { IDEA_STATUSES, OPS_FIELDS, PORTFOLIO_OPTIONS, PROJECT_STATUSES, RESEARCH_KINDS, colorVar, labelOf, toneOf } from "../data/meta";
 import type { Portfolio, Project, ProjectStatus } from "../data/types";
-import { checklistProgress, ideasForProject, researchForProject, tasksFor } from "../data/selectors";
-import { CHECKLIST } from "../content/handbook";
-import { AutoTextarea, Button, EmptyState, Field, IconButton, Input, ProgressBar, Section, Select, Status, Tabs } from "../components/ui";
+import { boardsFor, checklistsFor, ideasForProject, pinsFor, projectMilestones, projectProgress, researchForProject, tasksFor } from "../data/selectors";
+import { AutoTextarea, Button, EmptyState, Field, IconButton, Input, Menu, Section, Select, Status, Tabs } from "../components/ui";
 import { MarkdownEditor } from "../components/Markdown";
 import { TagInput } from "../components/TagInput";
 import { LinkList } from "../components/LinkList";
 import { Picker } from "../components/Picker";
 import { TaskRow, QuickAddTask } from "../components/TaskRow";
 import { useFeedback } from "../components/feedback";
+import { AppearanceModal, ProjectIcon } from "../components/Appearance";
+import { ProgressTimeline } from "../components/ProgressTimeline";
+import { Ring } from "../components/Charts";
+import { ChecklistCard } from "../components/ChecklistCard";
+import { TemplatePicker } from "../components/TemplatePicker";
+import { BoardView } from "../components/BoardView";
 import { DetailTop, MissingRecord, TitleInput, useTouchRecent } from "./shared";
 import { cx, hostname, safeHref, timeAgo } from "../lib/utils";
 
-type Tab = "overview" | "work" | "checklist" | "ops" | "activity";
+type Tab = "overview" | "work" | "checklists" | "inspiration" | "details" | "activity";
+const TABS: Tab[] = ["overview", "work", "checklists", "inspiration", "details", "activity"];
 
 export function ProjectDetailPage() {
   const { id = "" } = useParams();
   const data = useAppData();
   const project = data.projects[id];
   useTouchRecent("projects", id, !!project);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [params, setParams] = useSearchParams();
+  const tab = (TABS.includes(params.get("tab") as Tab) ? params.get("tab") : "overview") as Tab;
+  const setTab = (t: Tab) => setParams(t === "overview" ? {} : { tab: t }, { replace: true });
+  const [appearance, setAppearance] = useState(false);
   const navigate = useNavigate();
   const { confirm, toast } = useFeedback();
 
   if (!project) return <MissingRecord what="project" back="/projects" />;
   const set = (patch: Partial<Project>) => updateProject(id, patch);
-  const pr = checklistProgress(project);
   const openTasks = tasksFor(data, { projectId: id }).filter((t) => !t.done).length;
-  const domainHref = safeHref(project.domain);
+  const checklistCount = checklistsFor(data, id).length;
+  const pinCount = boardsFor(data, id).reduce((n, b) => n + pinsFor(data, b.id).length, 0);
 
   const remove = async () => {
     const ok = await confirm({
       title: "Delete this project?",
-      message: "Linked ideas, research and tasks are kept but unlinked. This can't be undone.",
+      message: "Its checklists are deleted. Linked ideas, research and tasks are kept but unlinked, and its inspiration boards become global boards. This can't be undone.",
       confirmLabel: "Delete project",
       danger: true,
     });
@@ -48,12 +57,34 @@ export function ProjectDetailPage() {
   };
 
   return (
-    <div className="page">
-      <DetailTop back="/projects" backLabel="Projects" updatedAt={project.updatedAt} actions={<IconButton icon={Trash2} label="Delete project" onClick={remove} />} />
-      <TitleInput value={project.name} onChange={(name) => set({ name })} placeholder="Project name" />
+    <div className="page" style={{ ["--p-color" as string]: colorVar(project.color, "var(--accent)") }}>
+      <DetailTop
+        back="/projects"
+        backLabel="Projects"
+        updatedAt={project.updatedAt}
+        actions={
+          <Menu
+            label="Project options"
+            icon={MoreHorizontal}
+            size="md"
+            items={[
+              { label: project.icon ? "Change icon and colour" : "Add icon and colour", icon: Palette, onSelect: () => setAppearance(true) },
+              { label: "Delete project", icon: Trash2, danger: true, onSelect: remove },
+            ]}
+          />
+        }
+      />
+      <div className="title-row">
+        {project.icon && (
+          <button type="button" className="title-icon-btn" onClick={() => setAppearance(true)} aria-label="Change icon and colour" title="Change icon and colour">
+            <ProjectIcon project={project} size="lg" />
+          </button>
+        )}
+        <TitleInput value={project.name} onChange={(name) => set({ name })} placeholder="Project name" />
+      </div>
       <AutoTextarea className="subtitle-input" value={project.description} minRows={1} placeholder="What is this project and who is it for?" aria-label="Description" onChange={(e) => set({ description: e.target.value })} />
 
-      <div className="props">
+      <div className="props props-3">
         <Field label="Status">
           <Select value={project.status} onChange={(e) => set({ status: e.target.value as ProjectStatus })}>
             {PROJECT_STATUSES.map((s) => (
@@ -73,31 +104,7 @@ export function ProjectDetailPage() {
             ))}
           </Select>
         </Field>
-        <Field label="Domain">
-          <div className="input-with-action">
-            <Input value={project.domain} onChange={(e) => set({ domain: e.target.value })} placeholder="example.com" />
-            {domainHref && (
-              <a className="icon-btn" href={domainHref} target="_blank" rel="noopener noreferrer" aria-label="Open site" title="Open site">
-                <ExternalLink size={14} strokeWidth={1.75} />
-              </a>
-            )}
-          </div>
-        </Field>
-        <Field label="Renewal date">
-          <Input type="date" value={project.renewalDate} onChange={(e) => set({ renewalDate: e.target.value })} />
-        </Field>
-        <Field label="Next review">
-          <Input type="date" value={project.nextReview} onChange={(e) => set({ nextReview: e.target.value })} />
-        </Field>
-        <Field label="Progress">
-          <button type="button" className="score-pill" onClick={() => setTab("checklist")}>
-            <ProgressBar value={pr.done} max={pr.total} label="Checklist progress" />
-            <span className="small">
-              {pr.done}/{pr.total}
-            </span>
-          </button>
-        </Field>
-        <Field label="Tags" wide>
+        <Field label="Tags">
           <TagInput value={project.tags} onChange={(tags) => set({ tags })} />
         </Field>
       </div>
@@ -107,28 +114,148 @@ export function ProjectDetailPage() {
         onChange={setTab}
         tabs={[
           { value: "overview", label: "Overview" },
-          { value: "work", label: "Ideas, research & tasks", count: openTasks || undefined },
-          { value: "checklist", label: "Launch checklist" },
-          { value: "ops", label: "Operations record" },
+          { value: "work", label: "Tasks & research", count: openTasks || undefined },
+          { value: "checklists", label: "Checklists", count: checklistCount || undefined },
+          { value: "inspiration", label: "Inspiration", count: pinCount || undefined },
+          { value: "details", label: "Details" },
           { value: "activity", label: "Activity" },
         ]}
       />
 
-      {tab === "overview" && (
-        <>
-          <Section>
-            <MarkdownEditor label="Project notes" value={project.notes} onChange={(notes) => set({ notes })} preferRead placeholder="Plan, decisions, spec, anything. Markdown supported." />
-          </Section>
-          <Section title="Important links">
-            <LinkList value={project.links} onChange={(links) => set({ links })} />
-          </Section>
-        </>
-      )}
+      {tab === "overview" && <OverviewTab project={project} onOpenChecklists={() => setTab("checklists")} />}
       {tab === "work" && <WorkTab projectId={id} />}
-      {tab === "checklist" && <ChecklistTab project={project} />}
-      {tab === "ops" && <OpsTab project={project} />}
+      {tab === "checklists" && <ChecklistsTab projectId={id} />}
+      {tab === "inspiration" && <InspirationTab projectId={id} />}
+      {tab === "details" && <DetailsTab project={project} />}
       {tab === "activity" && <ActivityTab project={project} />}
+
+      <AppearanceModal open={appearance} project={project} onChange={(patch) => set(patch)} onClose={() => setAppearance(false)} />
     </div>
+  );
+}
+
+function OverviewTab({ project, onOpenChecklists }: { project: Project; onOpenChecklists: () => void }) {
+  const data = useAppData();
+  const ms = projectMilestones(data, project.id);
+  const pr = projectProgress(data, project.id);
+  const color = colorVar(project.color, "var(--accent)");
+  const next = ms.find((m) => m.done < m.total);
+  return (
+    <>
+      <Section>
+        <div className="card progress-card">
+          <div className="progress-card-head">
+            <Ring value={pr.done} max={pr.total} color={color} label="Project progress" />
+            <div>
+              <h2 className="section-title">Progress</h2>
+              <p className="muted small">
+                {pr.total
+                  ? `${pr.done} of ${pr.total} checklist items and tasks done${next ? ` · next up: ${next.label}` : " · everything is done"}`
+                  : "Add a checklist or tasks to track progress here."}
+              </p>
+            </div>
+            <Button size="sm" className="push-right" onClick={onOpenChecklists}>
+              {ms.length ? "Open checklists" : "Add a checklist"}
+            </Button>
+          </div>
+          {ms.length > 0 && <ProgressTimeline milestones={ms} color={color} onSelect={(m) => (m.id === "tasks" ? undefined : onOpenChecklists())} />}
+        </div>
+      </Section>
+      <Section>
+        <MarkdownEditor label="Project notes" value={project.notes} onChange={(notes) => updateProject(project.id, { notes })} preferRead placeholder="Plan, decisions, spec, anything. Markdown, code blocks, images and videos work." />
+      </Section>
+      <Section title="Important links">
+        <LinkList value={project.links} onChange={(links) => updateProject(project.id, { links })} />
+      </Section>
+    </>
+  );
+}
+
+function ChecklistsTab({ projectId }: { projectId: string }) {
+  const data = useAppData();
+  const [picking, setPicking] = useState(false);
+  const lists = checklistsFor(data, projectId);
+  return (
+    <Section
+      title="Checklists"
+      actions={
+        lists.length > 0 && (
+          <Button size="sm" icon={Plus} onClick={() => setPicking(true)}>
+            Add checklist
+          </Button>
+        )
+      }
+    >
+      {lists.length ? (
+        <div className="checklist-stack">
+          {lists.map((c) => (
+            <ChecklistCard key={c.id} checklist={c} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState action={<Button variant="primary" icon={Plus} onClick={() => setPicking(true)}>Add a checklist</Button>}>
+          Start from a template (like the handbook launch checklist) or build your own.
+        </EmptyState>
+      )}
+      <TemplatePicker open={picking} kind="checklist" title="Add a checklist" onClose={() => setPicking(false)} onPick={(t) => createChecklist({ projectId, templateId: t?.id, title: t ? undefined : "Checklist" })} />
+    </Section>
+  );
+}
+
+function InspirationTab({ projectId }: { projectId: string }) {
+  const data = useAppData();
+  const { confirm, toast } = useFeedback();
+  const navigate = useNavigate();
+  const boards = boardsFor(data, projectId);
+  const [active, setActive] = useState<string>("");
+  const current = boards.find((b) => b.id === active) ?? boards[0];
+  const project = data.projects[projectId];
+
+  if (!current)
+    return (
+      <Section>
+        <EmptyState action={<Button variant="primary" icon={Plus} onClick={() => setActive(createBoard({ projectId, title: `${project?.name || "Project"} moodboard` }).id)}>Create a board</Button>}>
+          Collect screenshots, videos, links, colours and snippets that inspire this project.
+        </EmptyState>
+      </Section>
+    );
+
+  return (
+    <Section>
+      <div className="board-switch">
+        <div className="chips" role="tablist" aria-label="Boards">
+          {boards.map((b) => (
+            <button key={b.id} type="button" role="tab" aria-selected={b.id === current.id} className={cx("chip", b.id === current.id && "chip-selected")} onClick={() => setActive(b.id)}>
+              {b.title || "Board"} <span className="muted">{pinsFor(data, b.id).length}</span>
+            </button>
+          ))}
+          <Button size="sm" variant="ghost" icon={Plus} onClick={() => setActive(createBoard({ projectId, title: "New board" }).id)}>
+            Board
+          </Button>
+        </div>
+        <Menu
+          label="Board options"
+          icon={MoreHorizontal}
+          items={[
+            { label: "Open full page", icon: ExternalLink, onSelect: () => navigate(`/inspiration/${current.id}`) },
+            {
+              label: "Delete board",
+              icon: Trash2,
+              danger: true,
+              onSelect: async () => {
+                const n = pinsFor(data, current.id).length;
+                if (await confirm({ title: `Delete “${current.title || "Board"}”?`, message: `${n} pin${n === 1 ? "" : "s"} will be deleted too. Move pins you want to keep first.`, confirmLabel: "Delete board", danger: true })) {
+                  deleteBoard(current.id);
+                  toast("Board deleted");
+                }
+              },
+            },
+          ]}
+        />
+      </div>
+      <input className="board-title-input" value={current.title} placeholder="Board name" aria-label="Board name" onChange={(e) => updateBoard(current.id, { title: e.target.value })} />
+      <BoardView boardId={current.id} />
+    </Section>
   );
 }
 
@@ -237,72 +364,49 @@ function WorkTab({ projectId }: { projectId: string }) {
   );
 }
 
-function ChecklistTab({ project }: { project: Project }) {
-  const [closed, setClosed] = useState<Record<string, boolean>>({});
+function DetailsTab({ project }: { project: Project }) {
+  const set = (patch: Partial<Project>) => updateProject(project.id, patch);
+  const domainHref = safeHref(project.domain);
   return (
-    <Section>
-      <p className="field-hint">From the handbook's master checklist. Use it before launch and during periodic reviews.</p>
-      <div className="checklist-sections">
-        {CHECKLIST.map((sec) => {
-          const done = sec.items.filter((i) => project.checklist[i.key]).length;
-          const isOpen = !closed[sec.letter];
-          return (
-            <div key={sec.letter} className="checklist-section">
-              <button type="button" className="checklist-head" aria-expanded={isOpen} onClick={() => setClosed((c) => ({ ...c, [sec.letter]: isOpen }))}>
-                {isOpen ? <ChevronDown size={14} strokeWidth={1.75} aria-hidden /> : <ChevronRight size={14} strokeWidth={1.75} aria-hidden />}
-                <span className="checklist-title">
-                  {sec.letter}. {sec.title}
-                </span>
-                <span className={cx("small", done === sec.items.length ? "tone-success" : "muted")}>
-                  {done}/{sec.items.length}
-                </span>
-              </button>
-              {isOpen && (
-                <>
-                  <ul className="checklist">
-                    {sec.items.map((item) => (
-                      <li key={item.key}>
-                        <label className="check-row">
-                          <input type="checkbox" className="checkbox" checked={!!project.checklist[item.key]} onChange={() => toggleChecklist(project.id, item.key, item.label)} />
-                          <span>{item.label}</span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                  {sec.chapter && (
-                    <Link to={`/knowledge/${sec.chapter}`} className="link-quiet small inline-icon checklist-ref">
-                      <BookOpen size={12} strokeWidth={1.75} aria-hidden /> Read the guidance
-                    </Link>
-                  )}
-                </>
+    <>
+      <Section title="Domain and dates">
+        <div className="grid-3">
+          <Field label="Domain">
+            <div className="input-with-action">
+              <Input value={project.domain} onChange={(e) => set({ domain: e.target.value })} placeholder="example.com" />
+              {domainHref && (
+                <a className="icon-btn" href={domainHref} target="_blank" rel="noopener noreferrer" aria-label="Open site" title="Open site">
+                  <ExternalLink size={14} strokeWidth={1.75} />
+                </a>
               )}
             </div>
-          );
-        })}
-      </div>
-    </Section>
-  );
-}
-
-function OpsTab({ project }: { project: Project }) {
-  return (
-    <Section
-      title="Operations record"
-      actions={
-        <Link to="/knowledge/module-10#104-keep-a-project-operations-record" className="link-quiet small inline-icon">
-          <BookOpen size={12} strokeWidth={1.75} aria-hidden /> Why this matters
-        </Link>
-      }
-    >
-      <p className="field-hint">Reduces dependence on memory. Domain, renewal and review dates are set at the top of the page.</p>
-      <div className="grid-2">
-        {OPS_FIELDS.map((f) => (
-          <Field key={f.key} label={f.label}>
-            <Input value={project.ops[f.key]} onChange={(e) => updateProject(project.id, { ops: { ...project.ops, [f.key]: e.target.value } })} />
           </Field>
-        ))}
-      </div>
-    </Section>
+          <Field label="Renewal date">
+            <Input type="date" value={project.renewalDate} onChange={(e) => set({ renewalDate: e.target.value })} />
+          </Field>
+          <Field label="Next review">
+            <Input type="date" value={project.nextReview} onChange={(e) => set({ nextReview: e.target.value })} />
+          </Field>
+        </div>
+      </Section>
+      <Section
+        title="Operations record"
+        actions={
+          <Link to="/knowledge/module-10#104-keep-a-project-operations-record" className="link-quiet small inline-icon">
+            <BookOpen size={12} strokeWidth={1.75} aria-hidden /> Why this matters
+          </Link>
+        }
+      >
+        <p className="field-hint">Write down how the project is built and run, so you don't have to remember it.</p>
+        <div className="grid-2">
+          {OPS_FIELDS.map((f) => (
+            <Field key={f.key} label={f.label}>
+              <Input value={project.ops[f.key]} onChange={(e) => set({ ops: { ...project.ops, [f.key]: e.target.value } })} />
+            </Field>
+          ))}
+        </div>
+      </Section>
+    </>
   );
 }
 

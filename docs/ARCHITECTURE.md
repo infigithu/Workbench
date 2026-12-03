@@ -8,7 +8,8 @@
 | Build | Vite 5 | Fast dev server, static output |
 | Routing | react-router-dom 6 (`BrowserRouter`) | Clean URLs; host needs SPA fallback |
 | Styling | One plain CSS file with tokens (`src/styles.css`) | Small, no build plugins, easy to follow DESIGN.md |
-| Markdown | `marked` + `DOMPurify` | Render user markdown safely |
+| Markdown | `marked` + `DOMPurify` | Render user markdown safely; small built-in highlighter; iframes only for youtube-nocookie.com/embed and player.vimeo.com (sandboxed) |
+| Charts, graph | Hand-written SVG/HTML | No chart or graph dependency |
 | Icons | `lucide-react` | Consistent stroke icons |
 | Tests | `vitest` | Same config as Vite |
 | Storage | `localStorage` via a `StorageAdapter` | No backend yet; swappable later |
@@ -25,13 +26,16 @@ src/
     handbook.ts        parser: chapters → sections, Pandoc tables → GFM, master checklist
   data/
     types.ts           entity types (source of truth for the data model)
-    meta.ts            labels, options, score factors, worksheet fields, ops fields
+    meta.ts            labels, options, score factors, worksheet fields, ops fields, COLORS, ENTITY_COLOR
+    templates.ts       built-in checklist/research/journal templates + helpers
     factories.ts       defaults for every entity + normaliseData (load/import safety)
     store.ts           reactive store, autosave, StorageAdapter, save status
     actions.ts         ALL writes (create/update/delete/link/triage/promote/log)
     selectors.ts       pure derived data (scores, task views, reverse relations, tags)
   lib/
     search.ts          global search over data + handbook
+    media.ts           image/video URL detection and safe embed URLs
+    forceLayout.ts     deterministic force-directed layout for the Universe
     markdown.ts        render + toggle task checkboxes
     theme.ts           light/dark/system
     utils.ts           ids, dates, urls, slugify, excerpt
@@ -47,7 +51,8 @@ src/
 One `AppData` object holds every collection as a map `id → entity`:
 
 ```
-AppData { version, inbox, ideas, research, projects, tasks, journal, recent[] }
+AppData { version, inbox, ideas, research, projects, tasks, journal,
+          checklists, templates, boards, pins, connections, tagMeta, universe, recent[] }
 ```
 
 | Entity | Key fields |
@@ -55,8 +60,15 @@ AppData { version, inbox, ideas, research, projects, tasks, journal, recent[] }
 | `InboxItem` | text, kind (thought/idea/task/link/research/reminder), url, tags |
 | `Idea` | title, summary, body (md), status, category, opportunity, scores (7 × 1–5 or null), gate (3 checks), worksheet (12 fields), queries[], competitors[], decision, **projectId**, links[] |
 | `ResearchItem` | title, kind (research/note/resource/competitor/snippet), url, sourceName, publishedAt, body (md), takeaways, observations, **ideaIds[]**, **projectIds[]**, handbookRef, pinned |
-| `Project` | name, description, status, portfolio (grow/maintain/experiment/retire), domain, renewalDate, nextReview, notes (md), checklist {"A-1": true…}, ops (16 fields), links[], activity[] |
-| `Task` | title, notes, due (YYYY-MM-DD), priority, done, doneAt, **projectId**, **ideaId** |
+| `Project` | name, description, icon (lucide name or ""), color (palette key or ""), status, portfolio, domain, renewalDate, nextReview, notes (md), ops (16 fields), links[], activity[] |
+| `Task` | title, notes, subtasks[{id,text,done}], due (YYYY-MM-DD), priority, done, doneAt, **projectId**, **ideaId** |
+| `Checklist` | title, **projectId** (null = global), templateId, items[{id, text, done, section}] |
+| `Template` | kind (checklist/research/journal), title, description, body (md), items[{text, section}]. Built-ins live in `templates.ts` with ids `builtin:*` |
+| `Board` | title, description, **projectId** (null = global) |
+| `Pin` | **boardId**, kind (image/video/link/note/color/code), url, text, caption |
+| `Connection` | from/to `{collection: ideas\|research\|projects\|boards, id}`, label, color |
+| `tagMeta` | tag → {color, hidden} |
+| `universe` | "collection:id" → {x, y} saved dot positions |
 | `JournalEntry` | id = date (YYYY-MM-DD), body (md) |
 
 All entities carry `id`, `createdAt`, `updatedAt` (ISO) and `tags` (normalised: lowercase, no `#`, spaces → `-`).
@@ -69,10 +81,22 @@ Task ──projectId──▶ Project
 Task ──ideaId─────▶ Idea
 Research ──ideaIds[]────▶ Idea
 Research ──projectIds[]─▶ Project
+Checklist ──projectId───▶ Project      (deleted with the project)
+Board ──projectId───────▶ Project      (becomes global when the project is deleted)
+Pin ──boardId───────────▶ Board        (deleted with the board)
+Connection ──from/to────▶ any node     (removed when either end is deleted, with its saved position)
 ```
 
 Reverse lookups ("research for this idea", "ideas for this project") are computed in
 `selectors.ts`. Deletes clean up the foreign keys (`deleteIdea`, `deleteProject`).
+
+Schema v2 (`SCHEMA_VERSION = 2`): `normaliseData` migrates v1 data. A project's old handbook map
+`checklist: {"A-1": true}` becomes a `Checklist` from the handbook template with the same items ticked (only when
+at least one item was ticked; otherwise the project starts with no checklist and can add one from a template).
+Normalising twice never duplicates it. Unknown colours and broken connections are dropped.
+
+Project progress = done items across its checklists + done tasks, over the total (`projectProgress`);
+`projectMilestones` feeds the progress timeline. The Universe graph is built by `buildGraph` (pure, tested).
 
 `promoteIdeaToProject` creates a project, sets `idea.projectId`, sets the decision to Build and
 the status to In progress, and also links the idea's research to the new project.

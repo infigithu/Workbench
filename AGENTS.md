@@ -8,9 +8,10 @@ no backend yet). Read this file first, then `DESIGN.md` before any UI change and
 
 The owner captures thoughts fast, triages them from an Inbox into Ideas, Research, Notes or Tasks,
 validates ideas with a 7-factor score and a research worksheet (from the bundled handbook),
-promotes good ideas to Projects, and runs projects with tasks, a launch checklist, an
-operations record and an activity log. A bundled handbook (`src/content/handbook.md`) is the
-Knowledge base. It's a **tool**, not a blog or a plain notes app.
+promotes good ideas to Projects, and runs projects with tasks (with subtasks), checklists built
+from templates or by hand, inspiration boards, an operations record and an activity log. A
+Dashboard shows everything at a glance and the Universe shows how records connect. A bundled
+handbook (`src/content/handbook.md`) is the Knowledge base. It's a **tool**, not a blog or a plain notes app.
 
 ## Commands
 
@@ -23,9 +24,11 @@ npm run typecheck
 
 ## Hard rules
 
-1. **Follow `DESIGN.md`.** Flat neutral UI, one accent colour, no gradients/glass/neon, no emoji
-   icons (use `lucide-react`), no stat-card grids or decorative charts. Use the CSS tokens in
-   `src/styles.css`; never hard-code colours in components.
+1. **Follow `DESIGN.md`.** Calm studio theme: warm neutral canvas, white cards, ink accent,
+   monochrome charts, a sidebar that follows light/dark, and the 8-colour palette used only for
+   identity (project/tag colours, the Universe). No emoji icons (use
+   `lucide-react`), no decorative charts. Use the CSS tokens in `src/styles.css`; never hard-code
+   colours in components.
 2. **All writes go through `src/data/actions.ts`.** Components never call `setState` directly.
    New entity fields need a default in `src/data/factories.ts` (so old saved data still loads).
 3. **Relations live on one side** (see ARCHITECTURE). Deleting a record must clean up references;
@@ -45,7 +48,9 @@ npm run typecheck
 | --- | --- |
 | Add a field to an entity | `src/data/types.ts` → `factories.ts` (default) → UI page |
 | Add/rename labels or options | `src/data/meta.ts` |
-| Change derived values (scores, filters, lookups) | `src/data/selectors.ts` |
+| Change derived values (scores, filters, lookups, progress, graph) | `src/data/selectors.ts` |
+| Add or change a built-in template | `src/data/templates.ts` |
+| Charts, progress timeline | `src/components/Charts.tsx`, `ProgressTimeline.tsx` |
 | Change persistence | `src/data/store.ts` (`StorageAdapter`) |
 | Change search | `src/lib/search.ts` |
 | Add a page | `src/pages/*` + route in `src/App.tsx` + `src/components/nav.ts` |

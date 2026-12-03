@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Flag, ListTree, Plus, Trash2, X } from "lucide-react";
 import type { ID, Priority, Task } from "../data/types";
-import { createTask, deleteTask, restoreTask, toggleTask, updateTask } from "../data/actions";
+import { addSubtask, createTask, deleteTask, removeSubtask, renameSubtask, restoreTask, toggleSubtask, toggleTask, updateTask } from "../data/actions";
 import { useAppData } from "../data/store";
 import { PRIORITIES, labelOf } from "../data/meta";
 import { isOverdue } from "../data/selectors";
 import { cx, relativeDay, todayKey, addDays } from "../lib/utils";
-import { AutoTextarea, Button, IconButton, Input, Select } from "./ui";
+import { AutoTextarea, Button, IconButton, Input, Segmented, Select } from "./ui";
+import { ProjectIcon } from "./Appearance";
 import { useFeedback } from "./feedback";
 
 export function TaskRow({ task, showProject = true, defaultOpen = false }: { task: Task; showProject?: boolean; defaultOpen?: boolean }) {
@@ -16,6 +17,15 @@ export function TaskRow({ task, showProject = true, defaultOpen = false }: { tas
   const { toast } = useFeedback();
   const project = task.projectId ? data.projects[task.projectId] : null;
   const overdue = isOverdue(task);
+  const [subDraft, setSubDraft] = useState("");
+  const subDone = task.subtasks.filter((x) => x.done).length;
+  // Days until next Monday (1–7).
+  const nextMonday = addDays(todayKey(), (8 - new Date().getDay()) % 7 || 7);
+  const dueChoices: { label: string; value: string }[] = [
+    { label: "Today", value: todayKey() },
+    { label: "Tomorrow", value: addDays(todayKey(), 1) },
+    { label: "Next week", value: nextMonday },
+  ];
 
   const remove = () => {
     deleteTask(task.id);
@@ -34,10 +44,21 @@ export function TaskRow({ task, showProject = true, defaultOpen = false }: { tas
           onChange={(e) => updateTask(task.id, { title: e.target.value })}
         />
         <div className="task-meta">
-          {task.priority === "high" && !task.done && <span className="tone-danger small">High</span>}
+          {task.subtasks.length > 0 && (
+            <button type="button" className={cx("task-pill", subDone === task.subtasks.length && "tone-success")} onClick={() => setOpen(true)} title="Subtasks">
+              <ListTree size={12} strokeWidth={1.75} aria-hidden />
+              {subDone}/{task.subtasks.length}
+            </button>
+          )}
+          {task.priority === "high" && !task.done && (
+            <span className="tone-danger small inline-icon">
+              <Flag size={12} strokeWidth={2} aria-hidden /> High
+            </span>
+          )}
           {task.due && <span className={cx("small", overdue ? "tone-warning" : "muted")}>{relativeDay(task.due)}</span>}
           {showProject && project && (
-            <Link to={`/projects/${project.id}`} className="small muted link-quiet">
+            <Link to={`/projects/${project.id}`} className="small muted link-quiet inline-icon">
+              <ProjectIcon project={project} size="sm" />
               {project.name || "Untitled project"}
             </Link>
           )}
@@ -46,21 +67,29 @@ export function TaskRow({ task, showProject = true, defaultOpen = false }: { tas
       </div>
       {open && (
         <div className="task-details">
-          <div className="grid-3">
-            <label className="field">
+          <div className="task-detail-grid">
+            <div className="field">
               <span className="field-label">Due</span>
-              <Input type="date" value={task.due} onChange={(e) => updateTask(task.id, { due: e.target.value })} />
-            </label>
-            <label className="field">
+              <div className="due-row">
+                <Input type="date" value={task.due} onChange={(e) => updateTask(task.id, { due: e.target.value })} aria-label="Due date" />
+                <div className="chips">
+                  {dueChoices.map((c) => (
+                    <button key={c.label} type="button" className={cx("chip", task.due === c.value && "chip-selected")} onClick={() => updateTask(task.id, { due: c.value })}>
+                      {c.label}
+                    </button>
+                  ))}
+                  {task.due && (
+                    <button type="button" className="chip" onClick={() => updateTask(task.id, { due: "" })}>
+                      No date
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="field">
               <span className="field-label">Priority</span>
-              <Select value={task.priority} onChange={(e) => updateTask(task.id, { priority: e.target.value as Priority })}>
-                {PRIORITIES.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </Select>
-            </label>
+              <Segmented<Priority> label="Priority" value={task.priority} onChange={(priority) => updateTask(task.id, { priority })} options={PRIORITIES.map((p) => ({ value: p.value, label: p.label }))} />
+            </div>
             <label className="field">
               <span className="field-label">Project</span>
               <Select value={task.projectId ?? ""} onChange={(e) => updateTask(task.id, { projectId: e.target.value || null })}>
@@ -72,6 +101,34 @@ export function TaskRow({ task, showProject = true, defaultOpen = false }: { tas
                 ))}
               </Select>
             </label>
+          </div>
+          <div className="field">
+            <span className="field-label">
+              Subtasks {task.subtasks.length > 0 && `· ${subDone}/${task.subtasks.length}`}
+            </span>
+            {task.subtasks.length > 0 && (
+              <ul className="subtasks">
+                {task.subtasks.map((st) => (
+                  <li key={st.id} className={cx("subtask", st.done && "subtask-done")}>
+                    <input type="checkbox" className="checkbox" checked={st.done} onChange={() => toggleSubtask(task.id, st.id)} aria-label={st.done ? "Mark subtask as not done" : "Mark subtask as done"} />
+                    <input className="subtask-text" value={st.text} onChange={(e) => renameSubtask(task.id, st.id, e.target.value)} aria-label="Subtask" />
+                    <IconButton icon={X} label="Remove subtask" size="sm" onClick={() => removeSubtask(task.id, st.id)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form
+              className="subtask-add"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!subDraft.trim()) return;
+                addSubtask(task.id, subDraft);
+                setSubDraft("");
+              }}
+            >
+              <Plus size={14} strokeWidth={1.75} aria-hidden className="muted" />
+              <input className="subtask-text" value={subDraft} onChange={(e) => setSubDraft(e.target.value)} placeholder="Add a subtask and press Enter" aria-label="New subtask" />
+            </form>
           </div>
           <label className="field">
             <span className="field-label">Notes</span>
@@ -95,6 +152,8 @@ export function TaskRow({ task, showProject = true, defaultOpen = false }: { tas
 export function QuickAddTask({ projectId = null, ideaId = null, defaultDue = "" }: { projectId?: ID | null; ideaId?: ID | null; defaultDue?: string }) {
   const [title, setTitle] = useState("");
   const [due, setDue] = useState(defaultDue);
+  // Follow the view's default date (e.g. switching Tasks from Today to Upcoming).
+  useEffect(() => setDue(defaultDue), [defaultDue]);
 
   const submit = () => {
     let text = title.trim();
@@ -105,7 +164,8 @@ export function QuickAddTask({ projectId = null, ideaId = null, defaultDue = "" 
     if (/(^|\s)!low\b/i.test(text)) priority = "low";
     if (/(^|\s)today$/i.test(text)) d = todayKey();
     if (/(^|\s)tomorrow$/i.test(text)) d = addDays(todayKey(), 1);
-    text = text.replace(/(^|\s)!(high|low|medium)\b/gi, " ").replace(/\s(today|tomorrow)$/i, "").trim();
+    const cleaned = text.replace(/(^|\s)!(high|low|medium)\b/gi, " ").replace(/\s(today|tomorrow)$/i, "").trim();
+    text = cleaned || text;
     createTask({ title: text, priority, due: d, projectId, ideaId });
     setTitle("");
   };

@@ -15,6 +15,10 @@ import { KnowledgePage } from "./pages/Knowledge";
 import { SearchPage } from "./pages/Search";
 import { SettingsPage } from "./pages/Settings";
 import { NotFoundPage } from "./pages/NotFound";
+import { ChecklistsPage } from "./pages/Checklists";
+import { TemplatesPage } from "./pages/Templates";
+import { BoardDetailPage, InspirationPage } from "./pages/Inspiration";
+import { UniversePage } from "./pages/Universe";
 
 export function App() {
   return (
@@ -30,6 +34,11 @@ export function App() {
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:id" element={<ProjectDetailPage />} />
           <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/inspiration" element={<InspirationPage />} />
+          <Route path="/inspiration/:id" element={<BoardDetailPage />} />
+          <Route path="/checklists" element={<ChecklistsPage />} />
+          <Route path="/universe" element={<UniversePage />} />
+          <Route path="/templates" element={<TemplatesPage />} />
           <Route path="/journal" element={<JournalPage />} />
           <Route path="/journal/:date" element={<JournalPage />} />
           <Route path="/knowledge" element={<KnowledgePage />} />

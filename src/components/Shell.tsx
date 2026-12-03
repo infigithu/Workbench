@@ -1,15 +1,18 @@
 // App chrome: sidebar, topbar, global shortcuts, quick capture and command palette.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { Hash, Menu, Plus, Search, Settings } from "lucide-react";
+import { ChevronDown, ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, SlidersHorizontal } from "lucide-react";
+import { INBOX_KIND_ICON } from "./icons";
 import { NAV } from "./nav";
+import { colorVar } from "../data/meta";
+import { TagManager } from "./TagManager";
 import { useAppData, useSaveStatus } from "../data/store";
 import { captureInbox } from "../data/actions";
 import { INBOX_KINDS } from "../data/meta";
 import type { InboxKind } from "../data/types";
 import { tagCounts, filterTasks } from "../data/selectors";
-import { cx } from "../lib/utils";
-import { Button, Chip, isTyping } from "./ui";
+import { cx, isUrl } from "../lib/utils";
+import { Button, Chip, IconButton, isTyping } from "./ui";
 import { Modal } from "./Modal";
 import { TagInput } from "./TagInput";
 import { useFeedback } from "./feedback";
@@ -39,50 +42,77 @@ function SaveIndicator() {
   );
 }
 
-function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }) {
+const TAGS_OPEN_KEY = "workbench:ui:tags-open";
+const COLLAPSED_KEY = "workbench:ui:sidebar-collapsed";
+const MOBILE_QUERY = "(max-width: 860px)";
+
+
+function Sidebar({ open, collapsed, onNavigate }: { open: boolean; collapsed: boolean; onNavigate: () => void }) {
   const data = useAppData();
-  const { openCapture, openPalette } = useShell();
   const inboxCount = Object.keys(data.inbox).length;
   const todayCount = useMemo(() => filterTasks(Object.values(data.tasks), "today").length, [data.tasks]);
-  const tags = useMemo(() => tagCounts(data).slice(0, 12), [data]);
-  const [tagsOpen, setTagsOpen] = useState(true);
+  const allTags = useMemo(() => tagCounts(data), [data]);
+  const tags = allTags.filter((t) => !data.tagMeta[t.tag]?.hidden);
+  const hiddenCount = allTags.length - tags.length;
+  const [tagsOpen, setTagsOpen] = useState(() => localStorage.getItem(TAGS_OPEN_KEY) !== "0");
+  const [showAllTags, setShowAllTags] = useState(false);
+  const [managing, setManaging] = useState(false);
   const navigate = useNavigate();
 
   const counts: Record<string, number> = { "/inbox": inboxCount, "/tasks": todayCount };
+  const groups = ["", "Build", "Write"] as const;
+  const toggleTags = () => {
+    setTagsOpen((v) => {
+      localStorage.setItem(TAGS_OPEN_KEY, v ? "0" : "1");
+      return !v;
+    });
+  };
+  const visibleTags = showAllTags ? tags : tags.slice(0, 10);
 
   return (
-    <aside className={cx("sidebar", open && "sidebar-open")}>
+    <aside className={cx("sidebar", open && "sidebar-open", collapsed && "sidebar-collapsed")} aria-label="Sidebar">
       <div className="brand">
         <span className="brand-mark" aria-hidden>
           W
         </span>
-        <span className="brand-name">Workbench</span>
-      </div>
-      <div className="sidebar-actions">
-        <Button variant="primary" icon={Plus} className="grow" onClick={() => openCapture()}>
-          Capture
-        </Button>
-        <button type="button" className="icon-btn" aria-label="Search (⌘K)" title="Search (⌘K)" onClick={() => openPalette()}>
-          <Search size={16} strokeWidth={1.75} />
-        </button>
+        <span className="brand-name nav-label">Workbench</span>
       </div>
       <nav className="nav" aria-label="Main">
-        {NAV.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === "/"} className={({ isActive }) => cx("nav-item", isActive && "nav-active")} onClick={onNavigate}>
-            <n.icon size={18} strokeWidth={1.75} aria-hidden />
-            <span>{n.label}</span>
-            {counts[n.to] ? <span className="nav-count">{counts[n.to]}</span> : null}
-          </NavLink>
+        {groups.map((g) => (
+          <div key={g || "top"} className="nav-group">
+            {g && <div className="nav-group-title">{g}</div>}
+            {NAV.filter((n) => n.group === g).map((n) => (
+              <NavLink
+                key={n.to}
+                to={n.to}
+                end={n.to === "/"}
+                className={({ isActive }) => cx("nav-item", isActive && "nav-active")}
+                title={collapsed ? n.label : undefined}
+                onClick={onNavigate}
+              >
+                <span className="nav-icon">
+                  <n.icon size={17} strokeWidth={1.9} aria-hidden />
+                </span>
+                <span className="nav-label">{n.label}</span>
+                {counts[n.to] ? <span className="nav-count">{counts[n.to]}</span> : null}
+              </NavLink>
+            ))}
+          </div>
         ))}
       </nav>
       <div className="sidebar-group">
-        <button type="button" className="sidebar-group-head" aria-expanded={tagsOpen} onClick={() => setTagsOpen((v) => !v)}>
-          Tags
-        </button>
+        <div className="sidebar-group-row">
+          <button type="button" className="sidebar-group-head" aria-expanded={tagsOpen} onClick={toggleTags}>
+            {tagsOpen ? <ChevronDown size={12} strokeWidth={2} aria-hidden /> : <ChevronRight size={12} strokeWidth={2} aria-hidden />}
+            Tags
+            {allTags.length > 0 && <span className="nav-count">{allTags.length}</span>}
+          </button>
+          {allTags.length > 0 && <IconButton icon={SlidersHorizontal} label="Manage tags" size="sm" className="side-icon-btn" onClick={() => setManaging(true)} />}
+        </div>
         {tagsOpen && (
           <div className="sidebar-tags">
-            {tags.length ? (
-              tags.map((t) => (
+            {visibleTags.length ? (
+              visibleTags.map((t) => (
                 <button
                   key={t.tag}
                   type="button"
@@ -92,24 +122,37 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
                     onNavigate();
                   }}
                 >
-                  <Hash size={12} strokeWidth={1.75} aria-hidden />
-                  {t.tag}
+                  <span className="tag-dot" style={{ background: colorVar(data.tagMeta[t.tag]?.color ?? "", "var(--side-muted)") }} aria-hidden />
+                  <span className="tag-name">{t.tag}</span>
                   <span className="nav-count">{t.count}</span>
                 </button>
               ))
             ) : (
-              <p className="muted small">Tags you add appear here.</p>
+              <p className="muted small">{allTags.length ? "All tags are hidden." : "Tags you add appear here."}</p>
+            )}
+            {tags.length > 10 && (
+              <button type="button" className="tag-more" onClick={() => setShowAllTags((v) => !v)}>
+                {showAllTags ? "Show fewer" : `Show ${tags.length - 10} more`}
+              </button>
+            )}
+            {hiddenCount > 0 && (
+              <button type="button" className="tag-more" onClick={() => setManaging(true)}>
+                {hiddenCount} hidden
+              </button>
             )}
           </div>
         )}
       </div>
       <div className="sidebar-foot">
-        <NavLink to="/settings" className={({ isActive }) => cx("nav-item", isActive && "nav-active")} onClick={onNavigate}>
-          <Settings size={18} strokeWidth={1.75} aria-hidden />
-          <span>Settings</span>
+        <NavLink to="/settings" className={({ isActive }) => cx("nav-item", isActive && "nav-active")} title={collapsed ? "Settings" : undefined} onClick={onNavigate}>
+          <span className="nav-icon">
+            <Settings size={17} strokeWidth={1.9} aria-hidden />
+          </span>
+          <span className="nav-label">Settings</span>
         </NavLink>
         <SaveIndicator />
       </div>
+      <TagManager open={managing} onClose={() => setManaging(false)} />
     </aside>
   );
 }
@@ -140,6 +183,7 @@ function CaptureModal({ open, preset, onClose }: { open: boolean; preset: { text
       open={open}
       onClose={onClose}
       title="Quick capture"
+      className="capture-modal"
       footer={
         <>
           <span className="muted small grow">⌘/Ctrl + Enter to save</span>
@@ -166,13 +210,25 @@ function CaptureModal({ open, preset, onClose }: { open: boolean; preset: { text
         }}
       />
       <div className="chips" role="group" aria-label="Type">
-        {INBOX_KINDS.map((k) => (
-          <Chip key={k.value} selected={kind === k.value} onClick={() => setKind(k.value)}>
-            {k.label}
-          </Chip>
-        ))}
+        {INBOX_KINDS.map((k) => {
+          const Icon = INBOX_KIND_ICON[k.value];
+          return (
+            <Chip key={k.value} selected={kind === k.value} onClick={() => setKind(k.value)}>
+              <Icon size={13} strokeWidth={1.9} aria-hidden />
+              {k.label}
+            </Chip>
+          );
+        })}
       </div>
       <TagInput value={tags} onChange={setTags} placeholder="Tags (optional)" />
+      {kind !== "link" && isUrl(text.trim()) && (
+        <p className="capture-hint">
+          Looks like a link.{" "}
+          <button type="button" className="link-btn" onClick={() => setKind("link")}>
+            Save it as a link
+          </button>
+        </p>
+      )}
     </Modal>
   );
 }
@@ -183,6 +239,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
   const [navOpen, setNavOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === "1");
   const navigate = useNavigate();
   const location = useLocation();
   const gPressed = useRef(0);
@@ -197,6 +254,27 @@ export function Shell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => setNavOpen(false), [location.pathname]);
+  // Hamburger: on small screens it opens the overlay; on desktop it collapses the sidebar to icons.
+  const toggleNav = () => {
+    if (window.matchMedia(MOBILE_QUERY).matches) {
+      setNavOpen((v) => !v);
+      return;
+    }
+    setCollapsed((v) => {
+      localStorage.setItem(COLLAPSED_KEY, v ? "0" : "1");
+      return !v;
+    });
+  };
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setNavOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navOpen]);
+  // New page: start at the top (the window scrolls, not <main>). Hash links scroll themselves.
+  useEffect(() => {
+    if (!location.hash) window.scrollTo({ top: 0 });
+  }, [location.pathname, location.hash]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -233,24 +311,42 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const api = useMemo(() => ({ openCapture, openPalette }), [openCapture, openPalette]);
   const current = NAV.find((n) => (n.to === "/" ? location.pathname === "/" : location.pathname.startsWith(n.to)));
+  const CurrentIcon = current?.icon;
 
   return (
     <ShellCtx.Provider value={api}>
       <div className="app">
-        <Sidebar open={navOpen} onNavigate={() => setNavOpen(false)} />
+        <Sidebar open={navOpen} collapsed={collapsed} onNavigate={() => setNavOpen(false)} />
         {navOpen && <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden />}
         <div className="main-col">
           <div className="topbar">
-            <button type="button" className="icon-btn menu-btn" aria-label="Open menu" onClick={() => setNavOpen(true)}>
-              <Menu size={18} strokeWidth={1.75} />
+            <button
+              type="button"
+              className="icon-btn menu-btn"
+              aria-label={navOpen ? "Close menu" : collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={navOpen || !collapsed}
+              onClick={toggleNav}
+            >
+              <Menu size={18} strokeWidth={1.75} className="menu-icon-mobile" aria-hidden />
+              {collapsed ? <PanelLeftOpen size={18} strokeWidth={1.75} className="menu-icon-desk" aria-hidden /> : <PanelLeftClose size={18} strokeWidth={1.75} className="menu-icon-desk" aria-hidden />}
             </button>
-            <span className="topbar-title">{current?.label ?? (location.pathname.startsWith("/settings") ? "Settings" : location.pathname.startsWith("/search") ? "Search" : "")}</span>
+            <nav className="crumbs" aria-label="Breadcrumb">
+              <span className="crumb-root">Workbench</span>
+              <span className="crumb-sep" aria-hidden>
+                /
+              </span>
+              <span className="crumb-current">
+                {CurrentIcon && <CurrentIcon size={15} strokeWidth={1.9} aria-hidden />}
+                {current?.label ?? (location.pathname.startsWith("/settings") ? "Settings" : location.pathname.startsWith("/search") ? "Search" : "")}
+              </span>
+            </nav>
             <button type="button" className="search-trigger" onClick={() => openPalette()}>
               <Search size={14} strokeWidth={1.75} aria-hidden />
               <span>Search or jump to…</span>
               <kbd>⌘K</kbd>
             </button>
-            <Button size="sm" icon={Plus} className="topbar-capture" onClick={() => openCapture()} aria-label="Quick capture">
+            <Button size="sm" variant="primary" icon={Plus} className="topbar-capture" onClick={() => openCapture()} aria-label="Quick capture (C)" title="Quick capture (C)">
               <span className="hide-sm">Capture</span>
             </Button>
           </div>
