@@ -1,6 +1,6 @@
 // App chrome: sidebar, topbar, global shortcuts, quick capture and command palette.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, SlidersHorizontal } from "lucide-react";
 import { INBOX_KIND_ICON } from "./icons";
 import { NAV } from "./nav";
@@ -71,12 +71,12 @@ function Sidebar({ open, collapsed, onNavigate }: { open: boolean; collapsed: bo
 
   return (
     <aside className={cx("sidebar", open && "sidebar-open", collapsed && "sidebar-collapsed")} aria-label="Sidebar">
-      <div className="brand">
+      <Link to="/" className="brand" title={collapsed ? "Workbench — Dashboard" : undefined} aria-label="Workbench Dashboard" onClick={onNavigate}>
         <span className="brand-mark" aria-hidden>
           W
         </span>
         <span className="brand-name nav-label">Workbench</span>
-      </div>
+      </Link>
       <nav className="nav" aria-label="Main">
         {groups.map((g) => (
           <div key={g || "top"} className="nav-group">
@@ -311,7 +311,11 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const api = useMemo(() => ({ openCapture, openPalette }), [openCapture, openPalette]);
   const current = NAV.find((n) => (n.to === "/" ? location.pathname === "/" : location.pathname.startsWith(n.to)));
-  const CurrentIcon = current?.icon;
+  const isSettings = location.pathname.startsWith("/settings");
+  const isSearch = location.pathname.startsWith("/search");
+  const CurrentIcon = current?.icon ?? (isSettings ? Settings : isSearch ? Search : undefined);
+  const currentLabel = current?.label ?? (isSettings ? "Settings" : isSearch ? "Search" : "");
+  const currentTo = current?.to ?? (isSettings ? "/settings" : isSearch ? "/search" : "/");
 
   return (
     <ShellCtx.Provider value={api}>
@@ -332,14 +336,20 @@ export function Shell({ children }: { children: ReactNode }) {
               {collapsed ? <PanelLeftOpen size={18} strokeWidth={1.75} className="menu-icon-desk" aria-hidden /> : <PanelLeftClose size={18} strokeWidth={1.75} className="menu-icon-desk" aria-hidden />}
             </button>
             <nav className="crumbs" aria-label="Breadcrumb">
-              <span className="crumb-root">Workbench</span>
-              <span className="crumb-sep" aria-hidden>
-                /
-              </span>
-              <span className="crumb-current">
-                {CurrentIcon && <CurrentIcon size={15} strokeWidth={1.9} aria-hidden />}
-                {current?.label ?? (location.pathname.startsWith("/settings") ? "Settings" : location.pathname.startsWith("/search") ? "Search" : "")}
-              </span>
+              <Link to="/" className="crumb-root" aria-current={location.pathname === "/" ? "page" : undefined}>
+                Workbench
+              </Link>
+              {currentLabel && (
+                <>
+                  <span className="crumb-sep" aria-hidden>
+                    /
+                  </span>
+                  <Link to={currentTo} className="crumb-current" aria-current={location.pathname === currentTo ? "page" : undefined}>
+                    {CurrentIcon && <CurrentIcon size={15} strokeWidth={1.9} aria-hidden />}
+                    {currentLabel}
+                  </Link>
+                </>
+              )}
             </nav>
             <button type="button" className="search-trigger" onClick={() => openPalette()}>
               <Search size={14} strokeWidth={1.75} aria-hidden />

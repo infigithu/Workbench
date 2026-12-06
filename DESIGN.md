@@ -119,7 +119,8 @@ Theme: **light is the default**, with Dark and System in Settings.
 | Project icon | Shown only when set; **no placeholder** when empty. Tile tinted with the project colour. |
 | Menu | "…" icon button → dropdown. Keyboard: ↑/↓, Esc. Destructive items last, in red. |
 | Switch | For on/off settings (e.g. show tag in sidebar). |
-| Editor toolbar | Headings, bold, italic, strike, highlight, code, lists, checklist, quote, callout, code block, link, image/video URL, table, divider. |
+| Editor (Write mode) | Notion-style blocks (`src/components/editor/`). Type `/` for a block menu (text, headings, bullet / numbered / to-do lists, quote, callout, code, table, divider, image, video link). Select text for a floating bar: bold, italic, underline, strike, highlight, code, link. Inside a table a slim row of chips adds or removes rows and columns. No fixed toolbar. |
+| Editor (Markdown mode) | The raw textarea with its toolbar (headings, bold, lists, table …). Lossless fallback for anything Write mode doesn't model. |
 | Toast | Bottom-centre, auto-dismiss in 3s, used to confirm actions and offer Undo where possible. |
 
 Icons: **lucide-react**, 16px (17px in sidebar), stroke 1.75–2. **No emojis in the UI.**
@@ -140,7 +141,7 @@ Icons: **lucide-react**, 16px (17px in sidebar), stroke 1.75–2. **No emojis in
   - `/` open search
   - `G` then `H/I/T` Dashboard, Inbox, Tasks · `D/P/R/B/L/U` Ideas, Projects, Research, Inspiration, Checklists, Universe · `J/K/M` Journal, Knowledge, Templates · `S` Settings
   - Checklists: `Alt+↑/↓` moves an item, drag the handle to reorder. Universe: Shift-click connects two dots.
-  - In the editor: `⌘B` bold, `⌘I` italic, `⌘⇧K` link, `⌘E` inline code, `Tab` / `⇧Tab` indent, `Enter` continues lists.
+  - In the editor: `/` opens the block menu (`↑` `↓` `Enter`, `Esc` closes), `⌘U` underline, `⌘↵` switch to Read, `⌘B` bold, `⌘I` italic, `⌘⇧K` link, `⌘E` inline code, `Tab` / `⇧Tab` indent, `Enter` continues lists.
 - Focus states are always visible. All controls are reachable by keyboard.
 
 ## 9. Accessibility

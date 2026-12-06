@@ -1,10 +1,11 @@
 // Markdown editor (write) + renderer (read). Plain-text markdown is the storage format,
 // so content stays portable to any future database or Notion.
-import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { lazy, Suspense, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   Bold,
   Code,
   Eye,
+  FileCode,
   Heading1,
   Heading2,
   Heading3,
@@ -26,6 +27,10 @@ import {
 } from "lucide-react";
 import { renderMarkdown, toggleTaskInMarkdown } from "../lib/markdown";
 import { cx } from "../lib/utils";
+
+// The block editor (TipTap) is loaded on demand so pages that only read notes stay light.
+const BlockEditor = lazy(() => import("./editor/BlockEditor"));
+type Mode = "write" | "markdown" | "read";
 
 export function MarkdownView({ source, onToggleTask, className }: { source: string; onToggleTask?: (next: string) => void; className?: string }) {
   const html = useMemo(() => renderMarkdown(source), [source]);
@@ -71,7 +76,7 @@ interface EditorProps {
 const LIST_RE = /^(\s*)([-*+]|\d+\.)(\s+)(\[[ xX]\]\s+)?/;
 
 export function MarkdownEditor({ value, onChange, placeholder = "Write… Markdown works: # heading, - list, - [ ] task, **bold**", minRows = 8, preferRead = false, label = "Content" }: EditorProps) {
-  const [mode, setMode] = useState<"write" | "read">(preferRead && value.trim() ? "read" : "write");
+  const [mode, setMode] = useState<Mode>(preferRead && value.trim() ? "read" : "write");
   const ref = useRef<HTMLTextAreaElement | null>(null);
 
   const apply = (next: string, selStart: number, selEnd = selStart) => {
@@ -208,14 +213,17 @@ export function MarkdownEditor({ value, onChange, placeholder = "Write… Markdo
         <span className="editor-label">{label}</span>
         <div className="editor-modes" role="group" aria-label="Editor mode">
           <button type="button" className={cx("seg", mode === "write" && "seg-active")} onClick={() => setMode("write")} aria-pressed={mode === "write"}>
-            <PenLine size={14} strokeWidth={1.75} aria-hidden /> Write
+            <PenLine size={14} strokeWidth={1.75} aria-hidden /> <span className="seg-label">Write</span>
+          </button>
+          <button type="button" className={cx("seg", mode === "markdown" && "seg-active")} onClick={() => setMode("markdown")} aria-pressed={mode === "markdown"} title="Edit the raw Markdown">
+            <FileCode size={14} strokeWidth={1.75} aria-hidden /> <span className="seg-label">Markdown</span>
           </button>
           <button type="button" className={cx("seg", mode === "read" && "seg-active")} onClick={() => setMode("read")} aria-pressed={mode === "read"}>
-            <Eye size={14} strokeWidth={1.75} aria-hidden /> Read
+            <Eye size={14} strokeWidth={1.75} aria-hidden /> <span className="seg-label">Read</span>
           </button>
         </div>
       </div>
-      {mode === "write" && (
+      {mode === "markdown" && (
         <div className="editor-tools" role="toolbar" aria-label="Formatting">
           {tools.map((t, i) =>
             t === "sep" ? (
@@ -237,6 +245,10 @@ export function MarkdownEditor({ value, onChange, placeholder = "Write… Markdo
         </div>
       )}
       {mode === "write" ? (
+        <Suspense fallback={<div className="block-editor block-editor-loading" style={{ minHeight: minRows * 24 }} aria-busy="true" />}>
+          <BlockEditor value={value} onChange={onChange} placeholder={placeholder} label={label} minHeight={minRows * 24} onRead={() => setMode("read")} />
+        </Suspense>
+      ) : mode === "markdown" ? (
         <textarea
           ref={(el) => {
             ref.current = el;

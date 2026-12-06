@@ -8,7 +8,7 @@ import type { ResearchKind } from "../data/types";
 import { byUpdated } from "../data/selectors";
 import { Button, Chip, EmptyState, Input, PageHeader } from "../components/ui";
 import { TemplatePicker } from "../components/TemplatePicker";
-import { excerpt, hostname, isUrl, safeHref, timeAgo } from "../lib/utils";
+import { excerpt, hostname, isUrl, safeHref, stripEmbeddedImages, timeAgo } from "../lib/utils";
 
 export function ResearchPage() {
   const data = useAppData();
@@ -26,7 +26,7 @@ export function ResearchPage() {
     if (tag && !r.tags.includes(tag)) return false;
     if (filter) {
       const f = filter.toLowerCase();
-      return [r.title, r.url, r.sourceName, r.body, r.takeaways].some((x) => x.toLowerCase().includes(f));
+      return [r.title, r.url, r.sourceName, stripEmbeddedImages(r.body), r.takeaways].some((x) => x.toLowerCase().includes(f));
     }
     return true;
   });

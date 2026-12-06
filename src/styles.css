@@ -221,8 +221,14 @@ p {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 2px 8px;
-  min-height: 32px;
+  padding: 4px 8px;
+  min-height: 36px;
+  border-radius: 12px;
+  text-decoration: none !important;
+  transition: background-color 120ms ease-out;
+}
+.brand:hover {
+  background: var(--side-hover);
 }
 .brand-mark {
   width: 30px;
@@ -351,26 +357,46 @@ p {
 .crumbs {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
   min-width: 0;
   font-size: 13.5px;
 }
-.crumb-root {
-  color: var(--text-3);
-}
-.crumb-sep {
-  color: var(--border-strong);
-}
+.crumb-root,
 .crumb-current {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  text-decoration: none !important;
+  white-space: nowrap;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.crumb-root {
+  color: var(--text-3);
+}
+.crumb-root:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.crumb-sep {
+  color: var(--border-strong);
+  padding: 0 2px;
+  user-select: none;
+}
+.crumb-current {
   color: var(--text);
   font-weight: 600;
-  white-space: nowrap;
+}
+.crumb-current:hover {
+  background: var(--surface-2);
 }
 .crumb-current svg {
   color: var(--text-3);
+  transition: color 120ms ease-out;
+}
+.crumb-current:hover svg {
+  color: var(--text);
 }
 .menu-icon-mobile {
   display: none;
@@ -4569,4 +4595,324 @@ button.donut-legend-row:hover {
   .barlist-row {
     grid-template-columns: minmax(70px, 40%) 1fr 28px;
   }
+}
+
+/* ---------- Block editor (Write mode) ---------- */
+.block-editor {
+  position: relative;
+  padding: 12px 16px 6px;
+}
+.block-editor-loading {
+  opacity: 0.4;
+}
+.block-editor .ProseMirror {
+  outline: none;
+  min-height: var(--editor-min, 180px);
+  max-width: none;
+  caret-color: var(--text);
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+.block-editor .ProseMirror > :last-child {
+  margin-bottom: 0;
+}
+.block-editor .ProseMirror p.is-empty::before,
+.block-editor .ProseMirror h1.is-empty::before,
+.block-editor .ProseMirror h2.is-empty::before,
+.block-editor .ProseMirror h3.is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--text-3);
+}
+.block-editor .ProseMirror a {
+  cursor: pointer;
+}
+.block-editor .ProseMirror ::selection {
+  background: color-mix(in srgb, var(--c-blue) 28%, transparent);
+}
+.block-editor .ProseMirror u {
+  text-underline-offset: 2px;
+}
+.block-editor .ProseMirror img,
+.block-editor .ProseMirror .embed {
+  cursor: default;
+}
+.block-editor .ProseMirror .ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.block-editor .ProseMirror .embed iframe,
+.block-editor .ProseMirror .embed video {
+  pointer-events: none;
+}
+.block-editor .ProseMirror .embed:empty {
+  display: none;
+}
+.block-editor .ProseMirror .tableWrapper {
+  overflow-x: auto;
+  margin: 0 0 0.9em;
+}
+.block-editor .ProseMirror table {
+  display: table;
+  margin: 0;
+  table-layout: fixed;
+  min-width: 100%;
+}
+.block-editor .ProseMirror td,
+.block-editor .ProseMirror th {
+  position: relative;
+  min-width: 80px;
+}
+.block-editor .ProseMirror td > *,
+.block-editor .ProseMirror th > * {
+  margin: 0;
+}
+.block-editor .ProseMirror .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+.block-editor .ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 2px;
+}
+.block-editor .ProseMirror ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0.2em 0;
+}
+.block-editor .ProseMirror ul[data-type="taskList"] li > label {
+  flex: none;
+  display: inline-flex;
+  margin-top: 0.42em;
+  user-select: none;
+}
+.block-editor .ProseMirror ul[data-type="taskList"] li > label input {
+  margin: 0;
+}
+.block-editor .ProseMirror ul[data-type="taskList"] li > div {
+  flex: 1;
+  min-width: 0;
+}
+.block-editor .ProseMirror ul[data-type="taskList"] li > div > :last-child {
+  margin-bottom: 0;
+}
+.block-editor .ProseMirror li[data-checked="true"] > div {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.block-editor .ProseMirror .callout-box::before {
+  content: attr(data-title);
+  display: block;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--callout, var(--accent));
+  margin-bottom: 2px;
+}
+.block-editor .ProseMirror .callout-box > :last-child {
+  margin-bottom: 0;
+}
+.block-editor .ProseMirror pre {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+.block-editor-hint {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.block-editor-hint kbd {
+  font: inherit;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+.editor-tool-on {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.editor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.editor-chip:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.editor-chip-danger:hover {
+  color: var(--danger);
+}
+.block-editor > .editor-tools {
+  margin: -12px -16px 10px;
+  gap: 6px;
+  padding: 6px 10px;
+}
+
+/* Floating pieces are portalled to <body>; they share one look. */
+.slash-menu,
+.bubble,
+.url-prompt {
+  position: fixed;
+  z-index: 45;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+  animation: pop 120ms ease-out;
+}
+.slash-menu {
+  width: min(320px, calc(100vw - 16px));
+  padding: 6px;
+}
+.slash-list {
+  max-height: min(340px, 50vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.slash-group {
+  padding: 8px 8px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+}
+.slash-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+.slash-item-active {
+  background: var(--surface-2);
+}
+.slash-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-2);
+}
+.slash-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.slash-title {
+  font-size: 14px;
+  font-weight: 500;
+}
+.slash-hint {
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.slash-empty {
+  padding: 12px 10px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.bubble {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 3px;
+  max-width: calc(100vw - 16px);
+}
+.bubble-link {
+  gap: 2px;
+  padding: 3px 3px 3px 10px;
+}
+.bubble-href {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text-2);
+  margin-right: 4px;
+}
+.url-prompt {
+  width: min(420px, calc(100vw - 16px));
+  padding: 8px;
+}
+.url-prompt-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.url-prompt-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+.url-prompt-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.url-prompt-error {
+  margin: 6px 2px 0;
+  font-size: 12.5px;
+  color: var(--danger);
+}
+@media (max-width: 640px) {
+  .block-editor {
+    padding: 10px 12px 4px;
+  }
+  .block-editor > .editor-tools {
+    margin: -10px -12px 8px;
+  }
+}
+@media (max-width: 480px) {
+  .seg:not(.seg-active) .seg-label {
+    display: none;
+  }
+}
+.block-editor .ProseMirror li > p {
+  margin: 0;
+}
+.block-editor .ProseMirror li > ul,
+.block-editor .ProseMirror li > ol {
+  margin: 0.2em 0 0;
+}
+.slash-menu,
+.bubble,
+.url-prompt {
+  top: 0;
+  left: 0;
+  visibility: hidden; /* shown once positioned */
 }

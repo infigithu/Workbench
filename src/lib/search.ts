@@ -3,7 +3,7 @@
 // Query syntax: words (all must match), #tag (must have tag), type:idea|research|project|task|journal|inbox|handbook
 import type { AppData } from "../data/types";
 import { HANDBOOK } from "../content/handbook";
-import { excerpt, formatDay } from "./utils";
+import { excerpt, formatDay, stripEmbeddedImages } from "./utils";
 
 export type ResultType = "idea" | "research" | "project" | "task" | "journal" | "inbox" | "checklist" | "board" | "handbook";
 
@@ -149,7 +149,7 @@ function docs(d: AppData): Doc[] {
         updatedAt: "",
         tags: [],
       });
-  return out;
+  return out.map((doc) => ({ ...doc, body: stripEmbeddedImages(doc.body) }));
 }
 
 const uniqTags = (t: string[]) => Array.from(new Set(t));

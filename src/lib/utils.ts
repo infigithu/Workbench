@@ -122,9 +122,14 @@ export function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }
 
+/** Pictures added in the editor are stored inline as data URLs; keep that noise out of previews and search. */
+export function stripEmbeddedImages(md: string): string {
+  return md.replace(/!\[([^\]]*)\]\(data:[^)]*\)/g, (_m, alt: string) => (alt ? `${alt} ` : " "));
+}
+
 /** First non-empty line of markdown, stripped of markup, truncated. */
 export function excerpt(md: string, max = 140): string {
-  const text = md
+  const text = stripEmbeddedImages(md)
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/[#>*_`~|\[\]()-]/g, " ")
     .replace(/\s+/g, " ")

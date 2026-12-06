@@ -8,6 +8,7 @@
 | Build | Vite 5 | Fast dev server, static output |
 | Routing | react-router-dom 6 (`BrowserRouter`) | Clean URLs; host needs SPA fallback |
 | Styling | One plain CSS file with tokens (`src/styles.css`) | Small, no build plugins, easy to follow DESIGN.md |
+| Block editor | TipTap (`@tiptap/*`, ProseMirror) + `tiptap-markdown` | Write mode. Lazy-loaded. **Markdown stays the stored format** (`body` / `notes` strings); callouts, `==highlight==` and bare video URLs round-trip through custom extensions in `components/editor/extensions.ts`. Pictures are compressed in the browser and stored inline as data URLs (`lib/images.ts`, ~700 KB cap each); previews and search ignore them (`stripEmbeddedImages`). |
 | Markdown | `marked` + `DOMPurify` | Render user markdown safely; small built-in highlighter; iframes only for youtube-nocookie.com/embed and player.vimeo.com (sandboxed) |
 | Charts, graph | Hand-written SVG/HTML | No chart or graph dependency |
 | Icons | `lucide-react` | Consistent stroke icons |
