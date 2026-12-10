@@ -1,6 +1,7 @@
 {
   "name": "workbench",
   "private": true,
+  "license": "MIT",
   "version": "0.1.0",
   "type": "module",
   "description": "Personal research and build workspace: capture, validate ideas, collect research, run projects.",

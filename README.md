@@ -6,6 +6,28 @@ projects that come out of them.
 
 **Flow:** Think → Capture → Organise → Research → Validate → Build → Revisit.
 
+![Dashboard](docs/screenshots/dashboard.jpg)
+
+| Validate an idea | Run a project |
+| --- | --- |
+| ![Idea validation](docs/screenshots/idea-validation.jpg) | ![Project hub](docs/screenshots/project.jpg) |
+
+![Universe graph](docs/screenshots/universe.jpg)
+
+*Screenshots use sample data.*
+
+## Try it in 60 seconds
+
+```bash
+git clone https://github.com/infigithu/Workbench.git
+cd Workbench
+npm install
+npm run dev        # http://localhost:5173
+```
+
+No account, API key or backend is needed. Everything runs in your browser and your data stays on
+your device. Press **⌘K / Ctrl+K** to capture a thought or jump anywhere.
+
 ## What it does
 
 | Area | Purpose |
@@ -22,7 +44,20 @@ projects that come out of them.
 | **Tasks** | Today (incl. overdue), Upcoming (by day), No date, Completed, All. Subtasks, quick due dates, priority, project. |
 | **Journal** | One entry per day; start from a template (daily log, weekly review, learning log, build log, reflection). |
 | **Knowledge** | The Micro-Tool Website Handbook, full text, navigable by module and searchable. Any section can be saved as a note, turned into a task or idea, or added to a project. |
+| **Block editor** | Every notes field is a Notion-style editor (slash menu, callouts, highlights, tables, task lists, code, images and video embeds). Markdown stays the stored format, so nothing is locked in. |
 | **Search** | ⌘K palette and a full search page across everything, including the handbook. Supports `#tag` and `type:idea`. |
+
+## Tech
+
+React 18, TypeScript, Vite, React Router, TipTap (block editor), marked + DOMPurify, Vitest.
+Plain CSS with design tokens, no UI framework, no backend. 71 unit tests cover the data layer,
+search, handbook parsing, media embeds and editor markdown round-trips.
+
+## Built with Claude
+
+Workbench was built with Claude Code as the pair-programmer.
+`AGENTS.md`, `DESIGN.md` and `docs/ARCHITECTURE.md` are the project rules Claude works from, so
+the codebase stays consistent across sessions.
 
 ## Run it
 
@@ -48,6 +83,10 @@ regularly. A database is the next milestone; the storage layer is designed to be
 It's a static single-page app. Build and host `dist/` anywhere (Cloudflare Pages, Netlify,
 Vercel). Configure the host to serve `index.html` for unknown paths (SPA fallback) because the
 app uses clean URLs like `/ideas/123`.
+
+## License
+
+MIT, see `LICENSE`.
 
 ## Docs
 

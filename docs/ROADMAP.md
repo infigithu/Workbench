@@ -11,6 +11,10 @@ Bold theme, Dashboard, project icons and colours, progress timeline, editable ch
 boards, Universe graph with drawn connections, tag manager, subtasks, editor toolbar with code highlighting,
 callouts and image/video embeds.
 
+## v0.3 (done)
+TipTap block editor for all markdown fields (slash menu, callouts, tables, task lists, images),
+with Markdown kept as the stored format and round-trip tests.
+
 ## Known limitations
 - Data lives in one browser. There's no sync between devices, and clearing site data erases it (export backups).
 - `localStorage` is limited to roughly 5 MB, which is plenty for text but not for files.
@@ -19,7 +23,7 @@ callouts and image/video embeds.
 - No calendar sync. Google Calendar was considered and skipped for now (it needs OAuth and a backend).
 - Single user; no authentication (not needed while everything stays local).
 
-## Next: database (v0.2)
+## Next: database (v0.4)
 The UI never touches storage directly. Everything goes through `StorageAdapter` in
 `src/data/store.ts` and the actions in `src/data/actions.ts`, so adding a database means:
 
